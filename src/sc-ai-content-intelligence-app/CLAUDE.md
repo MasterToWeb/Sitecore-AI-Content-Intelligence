@@ -1,6 +1,6 @@
 # AI Content Intelligence: Developer Guide
 
-A Sitecore XM Cloud **Marketplace app** (Next.js 16, React 19, Tailwind v4, shadcn/ui) that runs in the Sitecore Pages **Page Context Panel**. It analyses the current page with a deterministic rules engine plus an AI provider (Anthropic or OpenAI), and writes accepted fixes back to Sitecore.
+A Sitecore XM Cloud **Marketplace app** (Next.js 16, React 19, Tailwind v4, shadcn/ui) that runs in the Sitecore Pages **Page Context Panel**. It analyzes the current page with a deterministic rules engine plus an AI provider (Anthropic or OpenAI), and writes accepted fixes back to Sitecore.
 
 The app only works inside the Sitecore iframe. Opened directly, `MarketplaceProvider` shows a "Unable to connect to Sitecore" screen.
 
@@ -34,7 +34,7 @@ app/api/content-intelligence/config        ← GET: non-secret server capabiliti
 ### Analysis pipeline (`useContentAnalysis.runAnalysis`)
 1. **Fetch fields:** `fetchPageFields` (`lib/content-intelligence/page-fields.ts`) loads the page item plus the **datasource items its renderings use**. It parses `presentationDetails` / `__Final Renderings` and never walks child pages. Datasource fields are named `[Component Label] FieldName` and carry `baseName` + `sourceItemId`.
 2. **Rules engine:** `runRulesEngine` (`lib/content-intelligence/analyzer.ts`) is pure and unit-tested. `effectiveSettings` applies the per-template (`SEOExpectationsByPageType`) and per-language (`LocalizationRules`) overrides.
-3. **AI:** `fetchAIFindings` → `/api/content-intelligence/analyze`. The server uses **structured outputs** (zod schema in `lib/content-intelligence/finding-schema.ts`). Prompt building and output sanitising live in `lib/server/analysis-prompt.ts`.
+3. **AI:** `fetchAIFindings` → `/api/content-intelligence/analyze`. The server uses **structured outputs** (zod schema in `lib/content-intelligence/finding-schema.ts`). Prompt building and output sanitizing live in `lib/server/analysis-prompt.ts`.
 4. **Score:** `computeAnalysis`.
 
 ### Apply Fix
