@@ -60,7 +60,7 @@ There are two independent parts to install: the **Marketplace App** (Next.js) an
 
 ```bash
 git clone https://github.com/<your-org>/2026-The-Sitecore-Redemption.git
-cd 2026-The-Sitecore-Redemption/src/sc-redemption-hackaton-mp-app
+cd 2026-The-Sitecore-Redemption/src/sc-ai-content-intelligence-app
 ```
 
 #### 1.2 — Install dependencies

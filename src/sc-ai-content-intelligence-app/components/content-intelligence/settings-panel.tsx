@@ -87,6 +87,7 @@ export function SettingsPanel({ contextId, onSettingsSaved }: SettingsPanelProps
   const [saveError, setSaveError] = useState<string | null>(null);
   const [initError, setInitError] = useState<string | null>(null);
   const [serverConfig, setServerConfig] = useState<ServerAIConfig | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   // Populate inline vendor credential fields when the selected vendor changes
   function syncVendorFields(selectedItemId: string | null, items: VendorItem[]) {
@@ -115,7 +116,8 @@ export function SettingsPanel({ contextId, onSettingsSaved }: SettingsPanelProps
       setVendorItems(vendors);
       syncVendorFields(loaded.vendorItemId, vendors);
       setInitState("ready");
-    } catch {
+    } catch (err) {
+      setLoadError(err instanceof Error ? err.message : String(err));
       setInitState("error");
     }
   }, [client, contextId]);
@@ -249,7 +251,13 @@ export function SettingsPanel({ contextId, onSettingsSaved }: SettingsPanelProps
     return (
       <Alert variant="danger">
         <AlertTitle>Configuration error</AlertTitle>
-        <AlertDescription>Could not load settings. Check permissions and try again.</AlertDescription>
+        <AlertDescription className="space-y-2">
+          <p>Could not load settings. Check your Sitecore permissions and try again.</p>
+          {loadError && <p className="text-xs font-mono break-all">{loadError}</p>}
+          <Button size="xs" variant="outline" colorScheme="neutral" onClick={loadSettings}>
+            Retry
+          </Button>
+        </AlertDescription>
       </Alert>
     );
   }

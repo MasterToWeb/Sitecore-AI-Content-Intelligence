@@ -2,6 +2,7 @@
 
 import type { ContentIntelligenceSettings } from "./types";
 import { DEFAULT_MODELS, type AIVendor, type ServerAIConfig } from "./models";
+import { authoringGql } from "./authoring-gql";
 import type { useMarketplaceClient } from "@/components/providers/marketplace";
 
 // ─── Paths & constants ────────────────────────────────────────────────────────
@@ -128,18 +129,8 @@ async function gqlQuery(
   query: string,
   variables: Record<string, string>,
 ): Promise<GqlItemResult> {
-  try {
-    const result = await client.mutate("xmc.authoring.graphql", {
-      params: {
-        body: { query, variables },
-        query: { sitecoreContextId: contextId },
-      },
-    });
-    const gql = (result as unknown as { data?: { data?: { item?: unknown } } }).data;
-    return (gql?.data ?? null) as GqlItemResult;
-  } catch {
-    return null;
-  }
+  // Throws on transport/GraphQL errors; a missing item resolves to { item: null }.
+  return authoringGql<NonNullable<GqlItemResult>>(client, contextId, query, variables);
 }
 
 const GET_ITEM_BY_ID_QUERY = `

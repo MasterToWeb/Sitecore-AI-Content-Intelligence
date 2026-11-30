@@ -3,8 +3,10 @@
 export interface FieldData {
   /** Sitecore field GUID — used for saveFields mutations */
   id: string;
-  /** Human-readable field name, e.g. "MetaDescription" */
+  /** Display name used in findings, e.g. "MetaDescription" or "[Hero Banner] Title" for datasources */
   name: string;
+  /** The actual Sitecore field name without the datasource label prefix (defaults to `name`). */
+  baseName?: string;
   /** Current raw field value */
   value: string;
   /**

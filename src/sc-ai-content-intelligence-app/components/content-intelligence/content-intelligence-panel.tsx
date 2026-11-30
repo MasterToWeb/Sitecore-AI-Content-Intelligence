@@ -40,6 +40,7 @@ import {
 } from "@/lib/content-intelligence/settings";
 import type { VendorConfig } from "@/lib/content-intelligence/settings";
 import { SettingsPanel } from "@/components/content-intelligence/settings-panel";
+import { fetchFieldState, fetchPageFields } from "@/lib/content-intelligence/page-fields";
 import {
   useAppContext,
   useMarketplaceClient,
@@ -63,75 +64,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 type PagesCtx = Awaited<
   ReturnType<ReturnType<typeof useMarketplaceClient>["query"]>
 >["data"] & { siteInfo?: Record<string, unknown>; pageInfo?: Record<string, unknown> };
-
-// ─── GQL types ────────────────────────────────────────────────────────────────
-
-type GqlField = { fieldId?: string; name?: string; value?: string };
-type GqlFieldConnection = { nodes?: GqlField[] };
-type GqlChildItem = {
-  itemId?: string; name?: string; displayName?: string;
-  template?: { name?: string };
-  fields?: GqlFieldConnection;
-  children?: { nodes?: GqlChildItem[] };
-};
-type GqlRootItem = {
-  itemId?: string; name?: string; displayName?: string;
-  fields?: GqlFieldConnection;
-  children?: { nodes?: GqlChildItem[] };
-};
-type GqlResponse = { data?: { item?: GqlRootItem }; errors?: Array<{ message?: string }> };
-
-// ─── GQL query ────────────────────────────────────────────────────────────────
-
-// Sitecore XM Cloud Authoring GQL schema (v1/authoring/graphql):
-// item(where: ItemQueryInput) — accepts itemId, language, path, database, version, etc.
-const GET_ITEM_FIELDS_QUERY = `
-  query GetItemFields($itemId: ID!, $language: String!) {
-    item(where: { itemId: $itemId, language: $language }) {
-      itemId
-      name
-      displayName
-      template { name }
-      fields {
-        nodes {
-          fieldId
-          name
-          value
-        }
-      }
-      children {
-        nodes {
-          itemId
-          name
-          displayName
-          template { name }
-          fields {
-            nodes {
-              fieldId
-              name
-              value
-            }
-          }
-          children {
-            nodes {
-              itemId
-              name
-              displayName
-              template { name }
-              fields {
-                nodes {
-                  fieldId
-                  name
-                  value
-                }
-              }
-            }
-          }
-        }
-      }
-    }
-  }
-`;
 
 // ─── Layout JSON helpers ──────────────────────────────────────────────────────
 // Downloads are blocked in sandboxed iframes (no allow-downloads flag).
@@ -161,78 +93,6 @@ async function copyToClipboardWithFallback(text: string): Promise<void> {
 }
 
 // ─── Data-fetching helpers ────────────────────────────────────────────────────
-
-async function fetchItemFields(
-  client: ReturnType<typeof useMarketplaceClient>,
-  itemId: string,
-  language: string,
-  contextId: string,
-): Promise<FieldData[]> {
-  function collectChildFields(nodes: GqlChildItem[], prefix = ""): FieldData[] {
-    const out: FieldData[] = [];
-    for (const child of nodes) {
-      const label = prefix
-        ? `${prefix} > ${child.displayName || child.name || "?"}`
-        : (child.displayName || child.name || "?");
-      for (const f of child.fields?.nodes ?? []) {
-        if (!f.name || f.name.startsWith("__")) continue;
-        out.push({
-          id: f.fieldId ?? "",
-          name: `[${label}] ${f.name}`,
-          value: f.value ?? "",
-          sourceItemId: child.itemId,  // track which datasource item owns this field
-        });
-      }
-      if (child.children?.nodes?.length) {
-        out.push(...collectChildFields(child.children.nodes, label));
-      }
-    }
-    return out;
-  }
-
-
-  try {
-    const result = await client.mutate("xmc.authoring.graphql", {
-      params: {
-        body: {
-          query: GET_ITEM_FIELDS_QUERY,
-          variables: { itemId: formatItemId(itemId), language },
-        },
-        query: { sitecoreContextId: contextId },
-      },
-    });
-
-    // Traverse the double-envelope: ClientSDK result → RequestResult → GQL body
-    const gqlResponse = (result as unknown as { data?: GqlResponse }).data as GqlResponse | undefined;
-
-    if (gqlResponse?.errors?.length) {
-      console.error(
-        "[content-intelligence] GQL errors:",
-        gqlResponse.errors.map((e) => e.message).join("; "),
-      );
-    }
-
-    const item = gqlResponse?.data?.item;
-    if (!item) {
-      console.warn("[content-intelligence] GQL returned no item for", itemId);
-      return [];
-    }
-
-    const pageFields: FieldData[] = (item.fields?.nodes ?? []).map((f) => ({
-      id: f.fieldId ?? "",
-      name: f.name ?? "",
-      value: f.value ?? "",
-    }));
-
-    const childFields = collectChildFields(item.children?.nodes ?? []);
-    const allFields = [...pageFields, ...childFields];
-
-    return allFields;
-  } catch (err) {
-    console.error("[content-intelligence] fetchItemFields error:", err instanceof Error ? err.message : err);
-    return [];
-  }
-}
 
 async function fetchAIFindings(
   pageData: SitecorePageData,
@@ -566,6 +426,8 @@ export function ContentIntelligencePanel() {
   const [vendorConfig, setVendorConfig] = useState<VendorConfig | null>(null);
 
   const unsubRef = useRef<(() => void) | undefined>(undefined);
+  /** Fields fetched by the last analysis — used by Apply Fix for pre-save checks. */
+  const fieldsRef = useRef<FieldData[]>([]);
 
   const contextId =
     (appContext?.resourceAccess?.[0] as { context?: { preview?: string } } | undefined)
@@ -627,6 +489,11 @@ export function ContentIntelligencePanel() {
       if (active) setVendorConfig(v);
     })().catch((err) => {
       console.warn("[content-intelligence] failed to load settings:", err);
+      if (active) {
+        setError(
+          `Could not load module settings from Sitecore (using defaults): ${err instanceof Error ? err.message : String(err)}`,
+        );
+      }
     });
     return () => {
       active = false;
@@ -656,9 +523,15 @@ export function ContentIntelligencePanel() {
     try {
       const lang = (pageInfo.language as string | undefined) ?? "en";
 
-      // 1. Fetch real field values via Authoring GQL
+      // 1. Fetch live field values for the page + the datasources its renderings use
       setAnalyzeStep("Fetching live field values…");
-      const fields = await fetchItemFields(client, pageInfo.id as string, lang, contextId);
+      const { fields } = await fetchPageFields(client, contextId, {
+        itemId: pageInfo.id as string,
+        path: (pageInfo.path as string) ?? "",
+        language: lang,
+        presentationDetails: (pageInfo.presentationDetails as string) || undefined,
+      });
+      fieldsRef.current = fields;
 
       // 2. Build structured page data
       const siteInfo = pagesContext?.siteInfo as Record<string, unknown> | undefined;
@@ -693,12 +566,15 @@ export function ContentIntelligencePanel() {
       }
       const aiFindings = enrichFindingsWithFieldIds(rawAiFindings, fields);
 
-      // 5. Deduplicate: drop AI findings that cover the same field as a rule finding
-      const coveredFieldNames = new Set(
-        ruleFindings.map((f) => f.fieldName?.toLowerCase()).filter(Boolean),
+      // 5. Deduplicate: drop AI findings that repeat a rule finding for the same
+      //    field AND category (a rule about length shouldn't hide an AI tone finding)
+      const ruleKeys = new Set(
+        ruleFindings
+          .filter((f) => f.fieldName)
+          .map((f) => `${f.fieldName!.toLowerCase()}|${f.category}`),
       );
       const uniqueAiFindings = aiFindings.filter(
-        (f) => !f.fieldName || !coveredFieldNames.has(f.fieldName.toLowerCase()),
+        (f) => !f.fieldName || !ruleKeys.has(`${f.fieldName.toLowerCase()}|${f.category}`),
       );
 
       // 6. Compute final score
@@ -724,10 +600,32 @@ export function ContentIntelligencePanel() {
 
       try {
         const siteInfo = pagesContext?.siteInfo as Record<string, unknown> | undefined;
+        const language = (pageInfo.language as string) ?? "en";
         // For datasource fields, use the datasource item's ID; otherwise use the page ID.
         const targetItemId = finding.sourceItemId
           ? formatItemId(finding.sourceItemId)
           : formatItemId(pageInfo.id as string);
+        const field = fieldsRef.current.find(
+          (f) => f.id === finding.fieldId && (f.sourceItemId ?? null) === (finding.sourceItemId ?? null),
+        );
+        const realFieldName = field?.baseName ?? field?.name;
+
+        // Re-read the field and item revision now — the cached Pages revision goes stale
+        // after the first save, and the editor may have changed the field since analysis.
+        const state = realFieldName
+          ? await fetchFieldState(client, contextId, targetItemId, realFieldName, language).catch(
+              (err) => {
+                console.warn("[content-intelligence] pre-save check unavailable:", err);
+                return null;
+              },
+            )
+          : null;
+        if (state && state.value !== (finding.currentValue ?? "")) {
+          throw new Error(
+            "This field was changed after the analysis ran. Re-analyze the page before applying this fix.",
+          );
+        }
+
         await client.mutate("xmc.pages.saveFields", {
           params: {
             path: { pageId: targetItemId },
@@ -736,17 +634,20 @@ export function ContentIntelligencePanel() {
                 {
                   id: finding.fieldId,
                   value: finding.applyValue,
-                  originalValue: finding.currentValue ?? "",
+                  originalValue: state?.value ?? finding.currentValue ?? "",
                 },
               ],
-              language: (pageInfo.language as string) ?? "en",
+              language,
               site: (siteInfo?.name as string) ?? "",
-              revision: (pageInfo.revision as string) ?? undefined,
-              pageVersion: (pageInfo.version as number) ?? 1,
+              revision: state?.revision ?? (finding.sourceItemId ? undefined : (pageInfo.revision as string)),
+              pageVersion: state?.version ?? (pageInfo.version as number) ?? 1,
             },
             query: { sitecoreContextId: contextId },
           },
         });
+
+        // Keep the cached value in sync so later checks compare against what we wrote
+        if (field) field.value = finding.applyValue;
 
         // Reload the editor canvas so the saved value is visible immediately
         try {
