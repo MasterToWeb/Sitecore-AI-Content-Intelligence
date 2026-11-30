@@ -76,7 +76,9 @@ export function QualityBanner({ analysis }: { analysis: ContentAnalysis }) {
   return (
     <Alert variant="success">
       <AlertTitle>Ready to publish</AlertTitle>
-      <AlertDescription>No critical issues or warnings. Score: {analysis.overallScore}/100.</AlertDescription>
+      <AlertDescription>
+        No critical issues or warnings. Score: {analysis.overallScore}/100.
+      </AlertDescription>
     </Alert>
   );
 }
@@ -96,19 +98,19 @@ export function EmptyState({
         <Sparkles className="h-7 w-7 text-primary-fg" />
       </div>
       <div className="space-y-1.5">
-        <h3 className="font-semibold text-sm">Ready to analyze</h3>
+        <h3 className="text-sm font-semibold">Ready to analyze</h3>
         {pageTitle && (
-          <p className="text-xs text-muted-foreground font-mono truncate max-w-[200px]">
+          <p className="max-w-[200px] truncate font-mono text-xs text-muted-foreground">
             {pageTitle}
           </p>
         )}
-        <p className="text-xs text-muted-foreground max-w-[260px] leading-relaxed">
-          Fetches live field values, runs deterministic rules, then uses AI to
-          generate field-specific recommendations with one-click write-back.
+        <p className="max-w-[260px] text-xs leading-relaxed text-muted-foreground">
+          Fetches live field values, runs deterministic rules, then uses AI to generate
+          field-specific recommendations with one-click write-back.
         </p>
       </div>
       <Button onClick={onAnalyze} disabled={loading} colorScheme="primary" size="sm">
-        <Sparkles className="!w-3.5 !h-3.5" />
+        <Sparkles className="!h-3.5 !w-3.5" />
         {loading ? "Analyzing…" : "Analyze Page"}
       </Button>
       <div className="flex flex-wrap justify-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
@@ -122,4 +124,3 @@ export function EmptyState({
     </div>
   );
 }
-

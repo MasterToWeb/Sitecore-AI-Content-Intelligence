@@ -27,12 +27,7 @@ import { useMarketplaceClient } from "@/components/providers/marketplace";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
-type InitState =
-  | "checking"
-  | "uninitialized"
-  | "initializing"
-  | "ready"
-  | "error";
+type InitState = "checking" | "uninitialized" | "initializing" | "ready" | "error";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -49,7 +44,7 @@ function FieldRow({
     <div className="space-y-0.5">
       <div className="mb-1">
         <span className="text-xs font-medium text-foreground">{label}</span>
-        {hint && <p className="text-xs text-muted-foreground mt-0.5">{hint}</p>}
+        {hint && <p className="mt-0.5 text-xs text-muted-foreground">{hint}</p>}
       </div>
       {children}
     </div>
@@ -67,7 +62,10 @@ const TEXTAREA_CLS =
 
 export interface SettingsPanelProps {
   contextId: string;
-  onSettingsSaved: (settings: ContentIntelligenceSettings, vendorConfig: VendorConfig | null) => void;
+  onSettingsSaved: (
+    settings: ContentIntelligenceSettings,
+    vendorConfig: VendorConfig | null,
+  ) => void;
 }
 
 export function SettingsPanel({ contextId, onSettingsSaved }: SettingsPanelProps) {
@@ -152,10 +150,13 @@ export function SettingsPanel({ contextId, onSettingsSaved }: SettingsPanelProps
     }
   }, [client, contextId, serverConfig]);
 
-  const handleVendorChange = useCallback((itemId: string) => {
-    setForm((f) => ({ ...f, vendorItemId: itemId || null }));
-    syncVendorFields(itemId || null, vendorItems);
-  }, [vendorItems]);
+  const handleVendorChange = useCallback(
+    (itemId: string) => {
+      setForm((f) => ({ ...f, vendorItemId: itemId || null }));
+      syncVendorFields(itemId || null, vendorItems);
+    },
+    [vendorItems],
+  );
 
   const handleSave = useCallback(async () => {
     if (!form.settingsItemId) return;
@@ -224,7 +225,16 @@ export function SettingsPanel({ contextId, onSettingsSaved }: SettingsPanelProps
     } finally {
       setSaving(false);
     }
-  }, [client, contextId, form, vendorApiKey, vendorModelName, vendorItems, serverConfig, onSettingsSaved]);
+  }, [
+    client,
+    contextId,
+    form,
+    vendorApiKey,
+    vendorModelName,
+    vendorItems,
+    serverConfig,
+    onSettingsSaved,
+  ]);
 
   const weightSum =
     form.categoryWeights.accessibility +
@@ -240,7 +250,7 @@ export function SettingsPanel({ contextId, onSettingsSaved }: SettingsPanelProps
 
   if (initState === "checking") {
     return (
-      <div className="flex items-center justify-center py-8 gap-2 text-muted-foreground text-sm">
+      <div className="flex items-center justify-center gap-2 py-8 text-sm text-muted-foreground">
         <Loader2 className="h-4 w-4 animate-spin" />
         Checking configuration…
       </div>
@@ -253,7 +263,7 @@ export function SettingsPanel({ contextId, onSettingsSaved }: SettingsPanelProps
         <AlertTitle>Configuration error</AlertTitle>
         <AlertDescription className="space-y-2">
           <p>Could not load settings. Check your Sitecore permissions and try again.</p>
-          {loadError && <p className="text-xs font-mono break-all">{loadError}</p>}
+          {loadError && <p className="font-mono text-xs break-all">{loadError}</p>}
           <Button size="xs" variant="outline" colorScheme="neutral" onClick={loadSettings}>
             Retry
           </Button>
@@ -281,11 +291,9 @@ export function SettingsPanel({ contextId, onSettingsSaved }: SettingsPanelProps
               The AI Content Intelligence module has not been set up in this Sitecore environment.
               Click &ldquo;Initialize&rdquo; to automatically create the required templates and
               configuration items under{" "}
-              <code className="text-xs font-mono">{MODULE_ROOT_PATH}</code>.
+              <code className="font-mono text-xs">{MODULE_ROOT_PATH}</code>.
             </p>
-            {initError && (
-              <p className="text-xs text-danger-fg">{initError}</p>
-            )}
+            {initError && <p className="text-xs text-danger-fg">{initError}</p>}
             <Button
               size="sm"
               colorScheme="primary"
@@ -294,7 +302,7 @@ export function SettingsPanel({ contextId, onSettingsSaved }: SettingsPanelProps
             >
               {initState === "initializing" ? (
                 <>
-                  <Loader2 className="!w-3.5 !h-3.5 animate-spin" />
+                  <Loader2 className="!h-3.5 !w-3.5 animate-spin" />
                   Initializing…
                 </>
               ) : (
@@ -320,16 +328,18 @@ export function SettingsPanel({ contextId, onSettingsSaved }: SettingsPanelProps
       )}
 
       {/* Settings form */}
-      <fieldset disabled={isFormDisabled} className="space-y-5 disabled:opacity-50 disabled:pointer-events-none">
-
+      <fieldset
+        disabled={isFormDisabled}
+        className="space-y-5 disabled:pointer-events-none disabled:opacity-50"
+      >
         {/* AI Configuration */}
         <section className="space-y-3">
-          <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+          <h3 className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
             AI Configuration
           </h3>
 
           <FieldRow label="Enable AI Analysis">
-            <label className="flex items-center gap-2 cursor-pointer">
+            <label className="flex cursor-pointer items-center gap-2">
               <input
                 type="checkbox"
                 checked={form.enableAIAnalysis}
@@ -359,10 +369,10 @@ export function SettingsPanel({ contextId, onSettingsSaved }: SettingsPanelProps
 
           {/* Inline vendor credentials — shown when a vendor is selected */}
           {selectedVendorItem && (
-            <div className="ml-3 pl-3 border-l-2 border-border space-y-3">
+            <div className="ml-3 space-y-3 border-l-2 border-border pl-3">
               {serverConfig?.envVendors.includes(selectedVendorItem.vendor) ? (
                 <p className="text-xs text-muted-foreground">
-                  <CheckCircle2 className="inline h-3 w-3 mr-1 text-success-500" />
+                  <CheckCircle2 className="mr-1 inline h-3 w-3 text-success-500" />
                   API key is configured securely on the app server.
                 </p>
               ) : needsSitecoreKey(selectedVendorItem.vendor, serverConfig) ? (
@@ -382,7 +392,11 @@ export function SettingsPanel({ contextId, onSettingsSaved }: SettingsPanelProps
               ) : (
                 <p className="text-xs text-danger-fg">
                   No API key is configured on the app server for this vendor. Ask your administrator
-                  to set {selectedVendorItem.vendor === "anthropic" ? "ANTHROPIC_API_KEY" : "OPENAI_API_KEY"}.
+                  to set{" "}
+                  {selectedVendorItem.vendor === "anthropic"
+                    ? "ANTHROPIC_API_KEY"
+                    : "OPENAI_API_KEY"}
+                  .
                 </p>
               )}
               <FieldRow
@@ -405,7 +419,7 @@ export function SettingsPanel({ contextId, onSettingsSaved }: SettingsPanelProps
 
         {/* Editorial Style */}
         <section className="space-y-3">
-          <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+          <h3 className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
             Editorial Style
           </h3>
 
@@ -440,9 +454,7 @@ export function SettingsPanel({ contextId, onSettingsSaved }: SettingsPanelProps
           >
             <textarea
               value={form.contentVibe ?? ""}
-              onChange={(e) =>
-                setForm((f) => ({ ...f, contentVibe: e.target.value || undefined }))
-              }
+              onChange={(e) => setForm((f) => ({ ...f, contentVibe: e.target.value || undefined }))}
               rows={3}
               placeholder="e.g. This site is catered for a Gen-Z demographic interested in fashion and sustainability."
               className={TEXTAREA_CLS}
@@ -496,7 +508,7 @@ export function SettingsPanel({ contextId, onSettingsSaved }: SettingsPanelProps
 
         {/* SEO Thresholds */}
         <section className="space-y-3">
-          <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+          <h3 className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
             SEO Thresholds
           </h3>
 
@@ -505,7 +517,9 @@ export function SettingsPanel({ contextId, onSettingsSaved }: SettingsPanelProps
               <input
                 type="number"
                 value={form.metaDescMinChars}
-                onChange={(e) => setForm((f) => ({ ...f, metaDescMinChars: Number(e.target.value) }))}
+                onChange={(e) =>
+                  setForm((f) => ({ ...f, metaDescMinChars: Number(e.target.value) }))
+                }
                 className={INPUT_CLS}
                 min={0}
               />
@@ -514,7 +528,9 @@ export function SettingsPanel({ contextId, onSettingsSaved }: SettingsPanelProps
               <input
                 type="number"
                 value={form.metaDescMaxChars}
-                onChange={(e) => setForm((f) => ({ ...f, metaDescMaxChars: Number(e.target.value) }))}
+                onChange={(e) =>
+                  setForm((f) => ({ ...f, metaDescMaxChars: Number(e.target.value) }))
+                }
                 className={INPUT_CLS}
                 min={0}
               />
@@ -555,11 +571,12 @@ export function SettingsPanel({ contextId, onSettingsSaved }: SettingsPanelProps
         {/* Category Weights */}
         <section className="space-y-3">
           <div className="flex items-center justify-between">
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+            <h3 className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
               Category Weights
             </h3>
             <Badge colorScheme={weightSum === 100 ? "success" : "danger"} size="sm">
-              Sum: {weightSum}{weightSum === 100 ? " ✓" : " (must = 100)"}
+              Sum: {weightSum}
+              {weightSum === 100 ? " ✓" : " (must = 100)"}
             </Badge>
           </div>
           {(
@@ -593,7 +610,7 @@ export function SettingsPanel({ contextId, onSettingsSaved }: SettingsPanelProps
 
         {/* Advanced */}
         <section className="space-y-3">
-          <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+          <h3 className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
             Advanced
           </h3>
 
@@ -632,7 +649,7 @@ export function SettingsPanel({ contextId, onSettingsSaved }: SettingsPanelProps
       </fieldset>
 
       {/* Save button */}
-      <div className="pt-1 space-y-1">
+      <div className="space-y-1 pt-1">
         <Button
           colorScheme="primary"
           size="sm"
@@ -642,7 +659,7 @@ export function SettingsPanel({ contextId, onSettingsSaved }: SettingsPanelProps
         >
           {saving ? (
             <>
-              <Loader2 className="!w-3.5 !h-3.5 animate-spin" />
+              <Loader2 className="!h-3.5 !w-3.5 animate-spin" />
               Saving…
             </>
           ) : (
@@ -650,12 +667,12 @@ export function SettingsPanel({ contextId, onSettingsSaved }: SettingsPanelProps
           )}
         </Button>
         {isFormDisabled && !saving && (
-          <p className="text-xs text-muted-foreground text-center">
+          <p className="text-center text-xs text-muted-foreground">
             Initialize the module first to enable settings.
           </p>
         )}
         {weightSum !== 100 && !isFormDisabled && (
-          <p className="text-xs text-danger-fg text-center">
+          <p className="text-center text-xs text-danger-fg">
             Category weights must sum to 100 before saving.
           </p>
         )}

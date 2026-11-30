@@ -42,7 +42,11 @@ const ds = (label: string, name: string, value: string): FieldData => ({
 describe("runRulesEngine", () => {
   it("produces no findings for a healthy page", () => {
     const findings = runRulesEngine(
-      page([pf("Title", goodTitle), pf("MetaDescription", goodMeta), pf("Content", `<p>${longBody}</p>`)]),
+      page([
+        pf("Title", goodTitle),
+        pf("MetaDescription", goodMeta),
+        pf("Content", `<p>${longBody}</p>`),
+      ]),
       DEFAULT_SETTINGS,
     );
     expect(findings).toEqual([]);
@@ -62,7 +66,11 @@ describe("runRulesEngine", () => {
 
   it("finds body copy in datasource fields and attributes it to the datasource item", () => {
     const findings = runRulesEngine(
-      page([pf("Title", goodTitle), pf("MetaDescription", goodMeta), ds("Rich Text", "Text", "Too short.")]),
+      page([
+        pf("Title", goodTitle),
+        pf("MetaDescription", goodMeta),
+        ds("Rich Text", "Text", "Too short."),
+      ]),
       DEFAULT_SETTINGS,
     );
     const thin = findings.find((f) => f.title.startsWith("Body content is thin"));
@@ -73,7 +81,11 @@ describe("runRulesEngine", () => {
 
   it("does not use datasource fields for page SEO metadata", () => {
     const findings = runRulesEngine(
-      page([ds("Hero", "Title", goodTitle), pf("MetaDescription", goodMeta), pf("Content", longBody)]),
+      page([
+        ds("Hero", "Title", goodTitle),
+        pf("MetaDescription", goodMeta),
+        pf("Content", longBody),
+      ]),
       DEFAULT_SETTINGS,
     );
     expect(findings.some((f) => f.title === "Page title is missing")).toBe(true);
@@ -81,9 +93,17 @@ describe("runRulesEngine", () => {
 
   it("no longer flags empty meta keywords or Latin-script titles on non-English pages", () => {
     const findings = runRulesEngine(
-      page([pf("Title", "Notre entreprise de conseil"), pf("MetaDescription", goodMeta), pf("Content", longBody), pf("Keywords", "")], {
-        language: "fr-FR",
-      }),
+      page(
+        [
+          pf("Title", "Notre entreprise de conseil"),
+          pf("MetaDescription", goodMeta),
+          pf("Content", longBody),
+          pf("Keywords", ""),
+        ],
+        {
+          language: "fr-FR",
+        },
+      ),
       DEFAULT_SETTINGS,
     );
     expect(findings).toEqual([]);
@@ -105,7 +125,12 @@ describe("runRulesEngine", () => {
 
   it("ignores system fields", () => {
     const findings = runRulesEngine(
-      page([pf("Title", goodTitle), pf("MetaDescription", goodMeta), pf("Content", longBody), pf("__Display name", "Lorem ipsum")]),
+      page([
+        pf("Title", goodTitle),
+        pf("MetaDescription", goodMeta),
+        pf("Content", longBody),
+        pf("__Display name", "Lorem ipsum"),
+      ]),
       DEFAULT_SETTINGS,
     );
     expect(findings).toEqual([]);
@@ -116,7 +141,10 @@ describe("effectiveSettings", () => {
   it("applies page-type SEO overrides by template name", () => {
     const cfg = effectiveSettings(
       { templateName: "Article Page", language: "en" },
-      { ...DEFAULT_SETTINGS, seoExpectationsByPageType: { "Article Page": { titleMin: 20, metaDescMax: 160 } } },
+      {
+        ...DEFAULT_SETTINGS,
+        seoExpectationsByPageType: { "Article Page": { titleMin: 20, metaDescMax: 160 } },
+      },
     );
     expect(cfg.titleMinChars).toBe(20);
     expect(cfg.metaDescMaxChars).toBe(160);
@@ -128,7 +156,9 @@ describe("effectiveSettings", () => {
       { templateName: "Page", language: "fr-FR" },
       {
         ...DEFAULT_SETTINGS,
-        localizationRules: { "fr-fr": { bodyMinWords: 80, settingsItemId: "x", bannedPhrases: ["cliquez ici"] } },
+        localizationRules: {
+          "fr-fr": { bodyMinWords: 80, settingsItemId: "x", bannedPhrases: ["cliquez ici"] },
+        },
       },
     );
     expect(cfg.bodyMinWords).toBe(80);
@@ -152,14 +182,20 @@ describe("enrichFindingsWithFieldIds", () => {
   };
 
   it("links AI findings to datasource fields", () => {
-    const [f] = enrichFindingsWithFieldIds([{ ...base, fieldName: "[hero] title" }], [ds("Hero", "Title", "old")]);
+    const [f] = enrichFindingsWithFieldIds(
+      [{ ...base, fieldName: "[hero] title" }],
+      [ds("Hero", "Title", "old")],
+    );
     expect(f?.fieldId).toBe("id-Hero-Title");
     expect(f?.sourceItemId).toBe("ds-Hero");
     expect(f?.currentValue).toBe("old");
   });
 
   it("drops applyValue when the AI names a field that does not exist", () => {
-    const [f] = enrichFindingsWithFieldIds([{ ...base, fieldName: "Invented" }], [pf("Title", "x")]);
+    const [f] = enrichFindingsWithFieldIds(
+      [{ ...base, fieldName: "Invented" }],
+      [pf("Title", "x")],
+    );
     expect(f?.applyValue).toBeUndefined();
   });
 });
@@ -168,7 +204,19 @@ describe("computeAnalysis", () => {
   it("weights category scores into the overall score", () => {
     const result = computeAnalysis(
       page([]),
-      [{ id: "1", category: "seo", severity: "critical", source: "rules", confidence: "high", title: "", evidence: "", rationale: "", suggestedFix: "" }],
+      [
+        {
+          id: "1",
+          category: "seo",
+          severity: "critical",
+          source: "rules",
+          confidence: "high",
+          title: "",
+          evidence: "",
+          rationale: "",
+          suggestedFix: "",
+        },
+      ],
       DEFAULT_SETTINGS,
     );
     // SEO drops to 75 at weight 25 → 100 - 25*0.25

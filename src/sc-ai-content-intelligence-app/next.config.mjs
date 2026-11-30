@@ -1,6 +1,6 @@
-import { readFileSync } from "node:fs"
+import { readFileSync } from "node:fs";
 
-const pkg = JSON.parse(readFileSync(new URL("./package.json", import.meta.url), "utf8"))
+const pkg = JSON.parse(readFileSync(new URL("./package.json", import.meta.url), "utf8"));
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
@@ -9,8 +9,8 @@ const nextConfig = {
   },
   // The app has a single extension route.
   async redirects() {
-    return [{ source: "/", destination: "/content-intelligence", permanent: false }]
+    return [{ source: "/", destination: "/content-intelligence", permanent: false }];
   },
-}
+};
 
-export default nextConfig
+export default nextConfig;

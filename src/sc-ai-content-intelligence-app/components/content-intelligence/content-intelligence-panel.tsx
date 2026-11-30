@@ -50,24 +50,30 @@ export function ContentIntelligencePanel() {
               <Sparkles className="h-4 w-4 text-primary-fg" />
             </div>
             <div>
-              <CardTitle className="text-sm font-semibold leading-tight">
+              <CardTitle className="text-sm leading-tight font-semibold">
                 AI Content Intelligence
               </CardTitle>
-              <CardDescription className="text-xs mt-0.5">
+              <CardDescription className="mt-0.5 text-xs">
                 SEO, accessibility &amp; editorial quality analysis
               </CardDescription>
             </div>
           </div>
-          <Badge colorScheme="primary" size="sm">v{process.env.NEXT_PUBLIC_APP_VERSION}</Badge>
+          <Badge colorScheme="primary" size="sm">
+            v{process.env.NEXT_PUBLIC_APP_VERSION}
+          </Badge>
         </div>
 
         {pageInfo && (
-          <div className="mt-2.5 pt-2.5 border-t border-border flex flex-wrap gap-1.5">
+          <div className="mt-2.5 flex flex-wrap gap-1.5 border-t border-border pt-2.5">
             {typeof siteInfo?.name === "string" && siteInfo.name && (
-              <Badge colorScheme="neutral" size="sm">{siteInfo.name}</Badge>
+              <Badge colorScheme="neutral" size="sm">
+                {siteInfo.name}
+              </Badge>
             )}
             {template?.name && (
-              <Badge colorScheme="neutral" size="sm">{template.name}</Badge>
+              <Badge colorScheme="neutral" size="sm">
+                {template.name}
+              </Badge>
             )}
             {typeof pageInfo.language === "string" && pageInfo.language && (
               <Badge colorScheme="neutral" size="sm">
@@ -75,18 +81,20 @@ export function ContentIntelligencePanel() {
               </Badge>
             )}
             {typeof pageInfo.version === "number" && pageInfo.version && (
-              <Badge colorScheme="neutral" size="sm">v{String(pageInfo.version)}</Badge>
+              <Badge colorScheme="neutral" size="sm">
+                v{String(pageInfo.version)}
+              </Badge>
             )}
           </div>
         )}
 
         {/* Tab navigation */}
-        <div className="mt-2.5 pt-0.5 flex border-b border-border">
+        <div className="mt-2.5 flex border-b border-border pt-0.5">
           {(["analysis", "settings"] as const).map((tab) => (
             <button
               key={tab}
               onClick={() => setActiveTab(tab)}
-              className={`flex items-center gap-1 px-3 py-1.5 text-xs font-medium border-b-2 -mb-px transition-colors ${
+              className={`-mb-px flex items-center gap-1 border-b-2 px-3 py-1.5 text-xs font-medium transition-colors ${
                 activeTab === tab
                   ? "border-primary text-primary-fg"
                   : "border-transparent text-muted-foreground hover:text-foreground"
@@ -125,7 +133,7 @@ export function ContentIntelligencePanel() {
                   AI Content Intelligence has not been set up yet. Using built-in defaults.{" "}
                   <button
                     onClick={() => setActiveTab("settings")}
-                    className="underline font-medium"
+                    className="font-medium underline"
                   >
                     Go to Settings to initialize
                   </button>
@@ -140,7 +148,7 @@ export function ContentIntelligencePanel() {
                   Rules-based analysis will still run.{" "}
                   <button
                     onClick={() => setActiveTab("settings")}
-                    className="underline text-primary-fg"
+                    className="text-primary-fg underline"
                   >
                     Enable in Settings
                   </button>
@@ -148,9 +156,7 @@ export function ContentIntelligencePanel() {
               </Alert>
             )}
 
-            {!sdkReady && !analyzing && (
-              <PanelLoadingSpinner />
-            )}
+            {!sdkReady && !analyzing && <PanelLoadingSpinner />}
 
             {sdkReady && !pageInfo && !analyzing && (
               <Alert variant="default">
@@ -164,7 +170,7 @@ export function ContentIntelligencePanel() {
             {analyzing && (
               <div className="space-y-4">
                 <div className="flex items-center gap-2 rounded-md bg-primary-bg px-3 py-2.5 text-sm text-primary-fg">
-                  <Sparkles className="h-3.5 w-3.5 animate-pulse shrink-0" />
+                  <Sparkles className="h-3.5 w-3.5 shrink-0 animate-pulse" />
                   <span className="font-medium">{analyzeStep || "Analyzing…"}</span>
                 </div>
                 <AnalysisSkeleton />
@@ -172,11 +178,7 @@ export function ContentIntelligencePanel() {
             )}
 
             {sdkReady && !analyzing && !analysis && pageInfo && (
-              <EmptyState
-                onAnalyze={runAnalysis}
-                loading={analyzing}
-                pageTitle={pageTitle}
-              />
+              <EmptyState onAnalyze={runAnalysis} loading={analyzing} pageTitle={pageTitle} />
             )}
 
             {!analyzing && analysis && (
@@ -195,4 +197,3 @@ export function ContentIntelligencePanel() {
     </Card>
   );
 }
-

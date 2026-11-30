@@ -1,6 +1,12 @@
 "use client";
 
-import type { AnalyzeRequest, AnalyzeResponse, ContentIntelligenceSettings, Finding, SitecorePageData } from "./types";
+import type {
+  AnalyzeRequest,
+  AnalyzeResponse,
+  ContentIntelligenceSettings,
+  Finding,
+  SitecorePageData,
+} from "./types";
 import type { VendorConfig } from "./settings";
 
 /** Calls the server-side AI analysis route. Never throws; failures come back as `error`. */

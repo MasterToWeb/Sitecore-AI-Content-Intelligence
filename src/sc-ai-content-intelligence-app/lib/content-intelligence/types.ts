@@ -37,12 +37,7 @@ export interface SitecorePageData {
 // ─── Analysis Types ───────────────────────────────────────────────────────────
 
 export type Severity = "critical" | "warning" | "suggestion";
-export type Category =
-  | "accessibility"
-  | "seo"
-  | "readability"
-  | "completeness"
-  | "governance";
+export type Category = "accessibility" | "seo" | "readability" | "completeness" | "governance";
 export type FindingSource = "rules" | "ai";
 export type Confidence = "high" | "medium" | "low";
 

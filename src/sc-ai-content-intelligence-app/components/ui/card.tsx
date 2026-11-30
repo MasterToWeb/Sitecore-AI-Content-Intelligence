@@ -3,36 +3,33 @@ import type * as React from "react";
 
 import { cn } from "@/lib/utils";
 
-const cardVariants = cva(
-  "flex flex-col gap-6 rounded-xl border transition-shadow",
-  {
-    variants: {
-      elevation: {
-        none: "shadow-none",
-        xs: "shadow-xs",
-        sm: "shadow-sm",
-        base: "shadow-base",
-        md: "shadow-md",
-        lg: "shadow-lg",
-      },
-      style: {
-        flat: "bg-body-bg border-transparent",
-        outline: "bg-body-bg border-border-color",
-        filled: "bg-subtle-bg border-transparent",
-      },
-      padding: {
-        sm: "px-3 py-3 rounded-base",
-        md: "px-5 py-5 rounded-md",
-        lg: "px-7 py-7 rounded-lg",
-      },
+const cardVariants = cva("flex flex-col gap-6 rounded-xl border transition-shadow", {
+  variants: {
+    elevation: {
+      none: "shadow-none",
+      xs: "shadow-xs",
+      sm: "shadow-sm",
+      base: "shadow-base",
+      md: "shadow-md",
+      lg: "shadow-lg",
     },
-    defaultVariants: {
-      elevation: "none",
-      style: "flat",
-      padding: "lg",
+    style: {
+      flat: "border-transparent bg-body-bg",
+      outline: "border-border-color bg-body-bg",
+      filled: "border-transparent bg-subtle-bg",
+    },
+    padding: {
+      sm: "rounded-base px-3 py-3",
+      md: "rounded-md px-5 py-5",
+      lg: "rounded-lg px-7 py-7",
     },
   },
-);
+  defaultVariants: {
+    elevation: "none",
+    style: "flat",
+    padding: "lg",
+  },
+});
 
 function Card({
   className,
@@ -77,7 +74,7 @@ function CardDescription({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="card-description"
-      className={cn("text-subtle-text text-sm", className)}
+      className={cn("text-sm text-subtle-text", className)}
       {...props}
     />
   );
@@ -87,19 +84,14 @@ function CardAction({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="card-action"
-      className={cn(
-        "col-start-2 row-span-2 row-start-1 self-start justify-self-end",
-        className,
-      )}
+      className={cn("col-start-2 row-span-2 row-start-1 self-start justify-self-end", className)}
       {...props}
     />
   );
 }
 
 function CardContent({ className, ...props }: React.ComponentProps<"div">) {
-  return (
-    <div data-slot="card-content" className={cn("", className)} {...props} />
-  );
+  return <div data-slot="card-content" className={cn("", className)} {...props} />;
 }
 
 function CardFooter({ className, ...props }: React.ComponentProps<"div">) {
@@ -112,12 +104,4 @@ function CardFooter({ className, ...props }: React.ComponentProps<"div">) {
   );
 }
 
-export {
-  Card,
-  CardHeader,
-  CardFooter,
-  CardTitle,
-  CardAction,
-  CardDescription,
-  CardContent,
-};
+export { Card, CardHeader, CardFooter, CardTitle, CardAction, CardDescription, CardContent };

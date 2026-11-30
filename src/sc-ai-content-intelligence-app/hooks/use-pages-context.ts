@@ -6,7 +6,6 @@ import { useEffect, useRef, useState } from "react";
 
 export type PagesCtx = PagesContext;
 
-
 /**
  * Subscribes to the Pages editor context (current page/site) and keeps it updated
  * as the editor navigates. `onPageChange` fires whenever the context changes.

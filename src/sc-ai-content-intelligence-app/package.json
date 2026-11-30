@@ -9,9 +9,10 @@
     "start": "next start",
     "preview": "next build && next start",
     "lint": "eslint",
-    "format": "prettier --write \"**/*.{ts,tsx}\"",
+    "format": "prettier --write \"**/*.{ts,tsx,mjs,css}\"",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "format:check": "prettier --check \"**/*.{ts,tsx,mjs,css}\""
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.78.0",

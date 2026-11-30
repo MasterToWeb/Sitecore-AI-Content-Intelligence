@@ -16,7 +16,7 @@ const buttonVariants = cva(
 
     // Icon Styles
     "[&_svg]:pointer-events-none",
-    "[&_svg]:w-[1.375rem] [&_svg]:h-[1.375rem]",
+    "[&_svg]:h-[1.375rem] [&_svg]:w-[1.375rem]",
     "[&_svg]:shrink-0",
 
     // Interactive States
@@ -26,35 +26,33 @@ const buttonVariants = cva(
 
     // Focus & Validation States
     "outline-none",
-    "focus-visible:border-primary focus-visible:ring-primary/50 focus-visible:ring-[3px]",
+    "focus-visible:border-primary focus-visible:ring-[3px] focus-visible:ring-primary/50",
     "aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40",
     "aria-invalid:border-destructive",
   ].join(" "),
   {
     variants: {
       variant: {
-        default:
-          "bg-primary text-primary-foreground hover:bg-primary-600 active:bg-primary-700",
+        default: "bg-primary text-primary-foreground hover:bg-primary-600 active:bg-primary-700",
         outline:
-          "border bg-backgrounds hover:bg-neutral-bg hover:text-accent-foreground dark:bg-input/30 dark:border-input dark:hover:bg-input/50",
+          "bg-backgrounds border hover:bg-neutral-bg hover:text-accent-foreground dark:border-input dark:bg-input/30 dark:hover:bg-input/50",
         ghost: "bg-transparent hover:bg-neutral-bg active:bg-neutral-bg-active",
         link: "text-primary underline-offset-4 hover:underline",
       },
       size: {
-        default: "h-10 min-w-10 px-4 rounded-4xl",
-        lg: "h-12 min-w-12 px-6 rounded-4xl",
-        sm: "h-8 min-w-8 px-3 rounded-4xl",
-        xs: "h-6 min-w-6 px-2 rounded-4xl text-xs [&>svg]:!w-[18px] [&>svg]:!h-[18px]",
+        default: "h-10 min-w-10 rounded-4xl px-4",
+        lg: "h-12 min-w-12 rounded-4xl px-6",
+        sm: "h-8 min-w-8 rounded-4xl px-3",
+        xs: "h-6 min-w-6 rounded-4xl px-2 text-xs [&>svg]:!h-[18px] [&>svg]:!w-[18px]",
         icon: "size-10 rounded-full",
         // New icon-specific sizes
         "icon-lg": "size-12 rounded-full",
         "icon-sm": "size-8 rounded-full",
-        "icon-xs":
-          "size-6 rounded-full [&>svg]:!w-[18px] [&>svg]:!h-[18px]",
+        "icon-xs": "size-6 rounded-full [&>svg]:!h-[18px] [&>svg]:!w-[18px]",
       },
       colorScheme: {
         primary: "",
-        ai: "bg-[length:250%_100%] !bg-transparent",
+        ai: "!bg-transparent bg-[length:250%_100%]",
         danger: "",
         success: "",
         neutral: "",
@@ -64,31 +62,27 @@ const buttonVariants = cva(
       {
         variant: "default",
         colorScheme: "primary",
-        class:
-          "bg-primary text-inverse-text hover:bg-primary-hover active:bg-primary-active",
+        class: "bg-primary text-inverse-text hover:bg-primary-hover active:bg-primary-active",
       },
       {
         variant: "default",
         colorScheme: "success",
-        class:
-          "bg-success text-inverse-text hover:bg-success-hover active:bg-success-active",
+        class: "bg-success text-inverse-text hover:bg-success-hover active:bg-success-active",
       },
       {
         variant: "default",
         colorScheme: "danger",
-        class:
-          "bg-danger text-inverse-text hover:bg-danger-hover active:bg-danger-active",
+        class: "bg-danger text-inverse-text hover:bg-danger-hover active:bg-danger-active",
       },
       {
         variant: "default",
         colorScheme: "neutral",
-        class:
-          "bg-neutral text-inverse-text hover:bg-neutral-hover active:bg-neutral-active",
+        class: "bg-neutral text-inverse-text hover:bg-neutral-hover active:bg-neutral-active",
       },
       {
         variant: "default",
         colorScheme: "ai",
-        class: "ai-500 text-inverse-text hover:ai-600 active:ai-700",
+        class: "ai-500 hover:ai-600 active:ai-700 text-inverse-text",
       },
       {
         variant: "outline",
@@ -129,8 +123,7 @@ const buttonVariants = cva(
       {
         variant: "ghost",
         colorScheme: "danger",
-        class:
-          "text-danger-fg hover:bg-danger-bg hover:text-danger-fg active:bg-danger-bg-active",
+        class: "text-danger-fg hover:bg-danger-bg hover:text-danger-fg active:bg-danger-bg-active",
       },
       {
         variant: "ghost",

@@ -6,7 +6,10 @@ const GUID = "{1B2C3D4E-5F60-7182-93A4-B5C6D7E8F901}";
 
 describe("toDatasourceRef", () => {
   it("normalises GUIDs with or without braces/dashes", () => {
-    expect(toDatasourceRef("1b2c3d4e5f60718293a4b5c6d7e8f901", PAGE)).toEqual({ kind: "id", id: GUID });
+    expect(toDatasourceRef("1b2c3d4e5f60718293a4b5c6d7e8f901", PAGE)).toEqual({
+      kind: "id",
+      id: GUID,
+    });
     expect(toDatasourceRef(GUID.toLowerCase(), PAGE)).toEqual({ kind: "id", id: GUID });
   });
 

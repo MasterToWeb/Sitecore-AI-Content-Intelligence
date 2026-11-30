@@ -6,10 +6,6 @@ export const metadata: Metadata = {
     "Evaluate page quality across accessibility, SEO, readability, completeness, and governance dimensions.",
 };
 
-export default function ContentIntelligenceLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+export default function ContentIntelligenceLayout({ children }: { children: React.ReactNode }) {
   return <>{children}</>;
 }

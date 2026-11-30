@@ -74,7 +74,6 @@ const GET_ITEM_BY_PATH_QUERY = `
   }
 `;
 
-
 // ─── Parse helpers ────────────────────────────────────────────────────────────
 
 type GqlField = { fieldId?: string; name?: string; value?: string };
@@ -97,7 +96,12 @@ function parseBoolField(nodes: GqlField[], name: string, fallback: boolean): boo
 
 function parseMultiLineList(nodes: GqlField[], name: string): string[] {
   const v = getField(nodes, name);
-  return v ? v.split("\n").map((s) => s.trim()).filter(Boolean) : [];
+  return v
+    ? v
+        .split("\n")
+        .map((s) => s.trim())
+        .filter(Boolean)
+    : [];
 }
 
 function parseJsonField<T>(nodes: GqlField[], name: string, fallback: T): T {
@@ -122,7 +126,10 @@ function isGuid(v: string): boolean {
  */
 export function normalizeGuid(v: string): string {
   // Strip braces and uppercase
-  const stripped = v.trim().toUpperCase().replace(/^\{|\}$/g, "");
+  const stripped = v
+    .trim()
+    .toUpperCase()
+    .replace(/^\{|\}$/g, "");
   // If 32 hex chars with no dashes, insert standard GUID dashes
   if (/^[0-9A-F]{32}$/.test(stripped)) {
     return `{${stripped.slice(0, 8)}-${stripped.slice(8, 12)}-${stripped.slice(12, 16)}-${stripped.slice(16, 20)}-${stripped.slice(20)}}`;
@@ -182,8 +189,7 @@ function parseGlobalSettings(
   // consistently matches vendor item IDs returned by fetchVendorItems.
   const vendorItemId = isGuid(rawVendor) ? normalizeGuid(rawVendor) : null;
   // Legacy: if somehow stored as plain text
-  const aiVendorDirect =
-    rawVendor === "anthropic" || rawVendor === "openai" ? rawVendor : null;
+  const aiVendorDirect = rawVendor === "anthropic" || rawVendor === "openai" ? rawVendor : null;
 
   const weights = {
     accessibility: parseIntField(nodes, "WeightAccessibility", 30),
@@ -209,8 +215,7 @@ function parseGlobalSettings(
     bodyMinWords: parseIntField(nodes, "BodyMinWords", 100),
     passiveVoiceThreshold: parseIntField(nodes, "PassiveVoiceThreshold", 40),
     categoryWeights: weightSum === 100 ? weights : DEFAULT_SETTINGS.categoryWeights,
-    accessibilityThreshold:
-      getField(nodes, "AccessibilityThreshold") === "AAA" ? "AAA" : "AA",
+    accessibilityThreshold: getField(nodes, "AccessibilityThreshold") === "AAA" ? "AAA" : "AA",
     seoExpectationsByPageType: parseJsonField(nodes, "SEOExpectationsByPageType", {}),
     localizationRules: parseJsonField(nodes, "LocalizationRules", {}),
     settingsItemId: itemId,

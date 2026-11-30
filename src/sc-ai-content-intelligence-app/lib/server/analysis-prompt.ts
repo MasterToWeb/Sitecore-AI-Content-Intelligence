@@ -1,4 +1,8 @@
-import type { AnalyzeRequest, ContentIntelligenceSettings, Finding } from "@/lib/content-intelligence/types";
+import type {
+  AnalyzeRequest,
+  ContentIntelligenceSettings,
+  Finding,
+} from "@/lib/content-intelligence/types";
 import type { AIFinding } from "@/lib/content-intelligence/finding-schema";
 
 // Prompt construction and output sanitisation for /api/content-intelligence/analyze.
@@ -94,7 +98,11 @@ export function synthesisePageContent(req: AnalyzeRequest["pageData"]): Synthesi
   }
 
   if (htmlFieldNames.length > 0) {
-    lines.push("", "=== HTML FIELDS (preserve all tags in applyValue) ===", htmlFieldNames.join(", "));
+    lines.push(
+      "",
+      "=== HTML FIELDS (preserve all tags in applyValue) ===",
+      htmlFieldNames.join(", "),
+    );
   }
   if (readOnlyNames.length > 0) {
     lines.push(
@@ -117,25 +125,30 @@ export function buildSystemPrompt(settings?: ContentIntelligenceSettings): strin
   const a11y = settings?.accessibilityThreshold ?? "AA";
 
   const toneInstruction =
-    tone === "formal"          ? "Write in a formal, professional register." :
-    tone === "conversational"  ? "Write in a friendly, conversational tone." :
-    tone === "technical"       ? "Write in a precise, technical style." :
-                                 `Write in a ${tone} tone.`;
+    tone === "formal"
+      ? "Write in a formal, professional register."
+      : tone === "conversational"
+        ? "Write in a friendly, conversational tone."
+        : tone === "technical"
+          ? "Write in a precise, technical style."
+          : `Write in a ${tone} tone.`;
 
   const levelInstruction: Record<string, string> = {
-    "elementary":  "Target a reading level appropriate for ages 9–11 (Flesch-Kincaid Grade 3–5).",
+    elementary: "Target a reading level appropriate for ages 9–11 (Flesch-Kincaid Grade 3–5).",
     "high-school": "Target a high-school reading level (Flesch-Kincaid Grade 8–10).",
-    "college":     "Target a college reading level (Flesch-Kincaid Grade 12–14).",
-    "expert":      "Target an expert/professional reading level.",
+    college: "Target a college reading level (Flesch-Kincaid Grade 12–14).",
+    expert: "Target an expert/professional reading level.",
   };
 
-  const bannedSection = banned.length > 0
-    ? `\n\nBANNED PHRASES: The following phrases must NEVER appear in suggested content: ${banned.map((p) => `"${p}"`).join(", ")}. Flag any finding where these appear in the existing field values.`
-    : "";
+  const bannedSection =
+    banned.length > 0
+      ? `\n\nBANNED PHRASES: The following phrases must NEVER appear in suggested content: ${banned.map((p) => `"${p}"`).join(", ")}. Flag any finding where these appear in the existing field values.`
+      : "";
 
-  const schemaSection = schemas.length > 0
-    ? `\n\nREQUIRED SCHEMA TYPES: Check whether the page content supports these structured data types: ${schemas.join(", ")}. Flag missing schema opportunities as "suggestion" findings.`
-    : "";
+  const schemaSection =
+    schemas.length > 0
+      ? `\n\nREQUIRED SCHEMA TYPES: Check whether the page content supports these structured data types: ${schemas.join(", ")}. Flag missing schema opportunities as "suggestion" findings.`
+      : "";
 
   const vibeSection = settings?.contentVibe
     ? `\n\nSITE CONTENT VIBE: ${settings.contentVibe}. All suggestions must align with this tone and demographic target.`
@@ -167,7 +180,6 @@ Rules:
 export const USER_PROMPT = (pageContent: string) =>
   `Analyse the following Sitecore page and return your findings.\n\n<page_content>\n${pageContent.replaceAll("</page_content>", "&lt;/page_content&gt;")}\n</page_content>`;
 
-
 // ─── Response normalisation ───────────────────────────────────────────────────
 
 /**
@@ -196,4 +208,3 @@ export function toFindings(aiFindings: AIFinding[], content: SynthesisedContent)
     };
   });
 }
-

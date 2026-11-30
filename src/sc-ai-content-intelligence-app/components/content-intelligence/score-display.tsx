@@ -25,9 +25,7 @@ function getScoreLabel(score: number): string {
   return "Critical";
 }
 
-function getScoreColorScheme(
-  score: number,
-): "success" | "warning" | "danger" {
+function getScoreColorScheme(score: number): "success" | "warning" | "danger" {
   if (score >= 75) return "success";
   if (score >= 60) return "warning";
   return "danger";
@@ -73,22 +71,17 @@ export function ScoreRing({ score, grade }: ScoreRingProps) {
           />
         </svg>
         <div className="absolute text-center">
-          <div
-            className="text-4xl font-bold leading-none tabular-nums"
-            style={{ color }}
-          >
+          <div className="text-4xl leading-none font-bold tabular-nums" style={{ color }}>
             {score}
           </div>
-          <div className="text-xs text-muted-foreground mt-1">/ 100</div>
+          <div className="mt-1 text-xs text-muted-foreground">/ 100</div>
         </div>
       </div>
       <div className="flex items-center gap-2">
         <Badge colorScheme={getScoreColorScheme(score)} variant="bold">
           Grade {grade}
         </Badge>
-        <span className="text-sm text-muted-foreground">
-          {getScoreLabel(score)}
-        </span>
+        <span className="text-sm text-muted-foreground">{getScoreLabel(score)}</span>
       </div>
     </div>
   );
@@ -110,9 +103,9 @@ export function CategoryBars({ categories }: CategoryBarsProps) {
         return (
           <div key={cat.category} className="space-y-1">
             <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-1.5 min-w-0">
-                <span className="text-sm font-medium truncate">{cat.label}</span>
-                <span className="text-xs text-muted-foreground hidden sm:inline">
+              <div className="flex min-w-0 items-center gap-1.5">
+                <span className="truncate text-sm font-medium">{cat.label}</span>
+                <span className="hidden text-xs text-muted-foreground sm:inline">
                   ({cat.weight}%)
                 </span>
               </div>
@@ -120,7 +113,7 @@ export function CategoryBars({ categories }: CategoryBarsProps) {
                 {cat.score}
               </Badge>
             </div>
-            <div className="w-full bg-border rounded-full h-1.5">
+            <div className="h-1.5 w-full rounded-full bg-border">
               <div
                 className="h-1.5 rounded-full transition-all duration-700"
                 style={{ width: `${cat.score}%`, backgroundColor: color }}

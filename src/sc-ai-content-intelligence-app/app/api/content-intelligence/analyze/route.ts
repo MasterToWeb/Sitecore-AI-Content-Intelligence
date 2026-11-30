@@ -3,14 +3,21 @@ import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import OpenAI from "openai";
 import { zodResponseFormat } from "openai/helpers/zod";
 import { NextResponse } from "next/server";
-import type { AnalyzeRequest, AnalyzeResponse, ContentIntelligenceSettings } from "@/lib/content-intelligence/types";
+import type {
+  AnalyzeRequest,
+  AnalyzeResponse,
+  ContentIntelligenceSettings,
+} from "@/lib/content-intelligence/types";
 import {
   buildSystemPrompt,
   synthesisePageContent,
   toFindings,
   USER_PROMPT,
 } from "@/lib/server/analysis-prompt";
-import { AIFindingsResponseSchema, type AIFinding } from "@/lib/content-intelligence/finding-schema";
+import {
+  AIFindingsResponseSchema,
+  type AIFinding,
+} from "@/lib/content-intelligence/finding-schema";
 import { DEFAULT_MODELS, isAllowedModel, type AIVendor } from "@/lib/content-intelligence/models";
 import {
   envModelOverride,
@@ -142,10 +149,7 @@ export async function POST(
 
   const { pageData, settings, apiKey, model } = parsed.body;
   if (!pageData || !Array.isArray(pageData.fields)) {
-    return NextResponse.json(
-      { findings: [], error: "Missing pageData" },
-      { status: 400 },
-    );
+    return NextResponse.json({ findings: [], error: "Missing pageData" }, { status: 400 });
   }
 
   const resolved = resolveProvider(settings?.aiVendor, apiKey, model);

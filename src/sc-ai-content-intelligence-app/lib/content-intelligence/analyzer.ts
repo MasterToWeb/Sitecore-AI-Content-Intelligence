@@ -38,7 +38,8 @@ function findField(
   const pool = scope === "page" ? fields.filter(isPageField) : fields;
   for (const name of candidates) {
     const lower = name.toLowerCase();
-    const f = pool.find((f) => baseName(f) === lower && hasValue(f)) ??
+    const f =
+      pool.find((f) => baseName(f) === lower && hasValue(f)) ??
       pool.find((f) => baseName(f) === lower);
     if (f) return f;
   }
@@ -78,7 +79,9 @@ const LOREM_PATTERN = /\blorem\s+ipsum\b/i;
 
 /** Returns % of sentences that are likely passive voice (simple heuristic). */
 function passiveVoicePercent(text: string): number {
-  const sentences = plainText(text).split(/[.!?]+/).filter((s) => s.trim().length > 5);
+  const sentences = plainText(text)
+    .split(/[.!?]+/)
+    .filter((s) => s.trim().length > 5);
   if (sentences.length === 0) return 0;
   const passivePattern = /\b(is|are|was|were|be|been|being)\s+\w+ed\b/i;
   const passive = sentences.filter((s) => passivePattern.test(s)).length;
@@ -143,10 +146,34 @@ export function effectiveSettings(
 
 // ─── Rules engine ─────────────────────────────────────────────────────────────
 
-const META_DESC_NAMES = ["MetaDescription", "Meta Description", "OgDescription", "OG Description", "Description"];
-const TITLE_NAMES = ["Title", "Browser Title", "MetaTitle", "Meta Title", "OgTitle", "OG Title", "NavigationTitle", "Navigation Title"];
+const META_DESC_NAMES = [
+  "MetaDescription",
+  "Meta Description",
+  "OgDescription",
+  "OG Description",
+  "Description",
+];
+const TITLE_NAMES = [
+  "Title",
+  "Browser Title",
+  "MetaTitle",
+  "Meta Title",
+  "OgTitle",
+  "OG Title",
+  "NavigationTitle",
+  "Navigation Title",
+];
 const BODY_NAMES = ["Text", "Body", "Content", "RichText", "Rich Text", "Body Copy", "BodyCopy"];
-const SUMMARY_NAMES = ["Summary", "Short Description", "ShortDescription", "Abstract", "Teaser", "Excerpt", "Intro", "Introduction"];
+const SUMMARY_NAMES = [
+  "Summary",
+  "Short Description",
+  "ShortDescription",
+  "Abstract",
+  "Teaser",
+  "Excerpt",
+  "Intro",
+  "Introduction",
+];
 
 export function runRulesEngine(
   data: SitecorePageData,
@@ -241,7 +268,9 @@ export function runRulesEngine(
   // ── ACCESSIBILITY ──────────────────────────────────────────────────────────
 
   // Explicit alt-text fields (e.g. "ImageAlt", "Alt Text") that are empty
-  const altFields = fields.filter((f) => /\balt\b|alt\s?text|alttext/i.test(f.baseName ?? f.name) && !hasValue(f));
+  const altFields = fields.filter(
+    (f) => /\balt\b|alt\s?text|alttext/i.test(f.baseName ?? f.name) && !hasValue(f),
+  );
   const firstAlt = altFields[0];
   if (firstAlt) {
     findings.push({
@@ -301,7 +330,8 @@ export function runRulesEngine(
         confidence: "medium",
         title: `High passive voice usage (${pvPercent}% of sentences)`,
         evidence: `Passive voice detected in body copy (threshold ${cfg.passiveVoiceThreshold}%)`,
-        rationale: "Passive voice makes content impersonal and harder to scan, which reduces engagement.",
+        rationale:
+          "Passive voice makes content impersonal and harder to scan, which reduces engagement.",
         suggestedFix:
           'Replace passive constructions with active voice: "Our team reviews plans" instead of "Plans are reviewed by our team."',
         fieldName: primary.name,
@@ -407,11 +437,36 @@ function buildCategoryDefs(
   weights: ContentIntelligenceSettings["categoryWeights"],
 ): Array<{ category: Category; label: string; weight: number; description: string }> {
   return [
-    { category: "accessibility", label: "Accessibility",         weight: weights.accessibility, description: "WCAG 2.2-aligned checks" },
-    { category: "seo",           label: "SEO & Discoverability", weight: weights.seo,           description: "Google Search Central guidance" },
-    { category: "readability",   label: "Readability & Clarity", weight: weights.readability,   description: "Editorial heuristics" },
-    { category: "completeness",  label: "Content Completeness",  weight: weights.completeness,  description: "Business rule checks" },
-    { category: "governance",    label: "Brand & Governance",    weight: weights.governance,    description: "Org-specific rules" },
+    {
+      category: "accessibility",
+      label: "Accessibility",
+      weight: weights.accessibility,
+      description: "WCAG 2.2-aligned checks",
+    },
+    {
+      category: "seo",
+      label: "SEO & Discoverability",
+      weight: weights.seo,
+      description: "Google Search Central guidance",
+    },
+    {
+      category: "readability",
+      label: "Readability & Clarity",
+      weight: weights.readability,
+      description: "Editorial heuristics",
+    },
+    {
+      category: "completeness",
+      label: "Content Completeness",
+      weight: weights.completeness,
+      description: "Business rule checks",
+    },
+    {
+      category: "governance",
+      label: "Brand & Governance",
+      weight: weights.governance,
+      description: "Org-specific rules",
+    },
   ];
 }
 
@@ -475,15 +530,10 @@ export function computeAnalysis(
  * against the fetched FieldData array to populate fieldId and currentValue.
  * AI findings that reference an unknown field lose their applyValue.
  */
-export function enrichFindingsWithFieldIds(
-  findings: Finding[],
-  fields: FieldData[],
-): Finding[] {
+export function enrichFindingsWithFieldIds(findings: Finding[], fields: FieldData[]): Finding[] {
   return findings.map((f) => {
     if (!f.fieldName || f.fieldId) return f;
-    const match = fields.find(
-      (fd) => fd.name.toLowerCase() === f.fieldName!.toLowerCase(),
-    );
+    const match = fields.find((fd) => fd.name.toLowerCase() === f.fieldName!.toLowerCase());
     if (!match) return { ...f, applyValue: undefined };
     return {
       ...f,

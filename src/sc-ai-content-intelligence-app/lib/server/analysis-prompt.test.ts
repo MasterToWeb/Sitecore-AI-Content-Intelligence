@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { MAX_FIELD_CHARS, MAX_FINDINGS, synthesisePageContent, toFindings, USER_PROMPT } from "./analysis-prompt";
+import {
+  MAX_FIELD_CHARS,
+  MAX_FINDINGS,
+  synthesisePageContent,
+  toFindings,
+  USER_PROMPT,
+} from "./analysis-prompt";
 import type { AIFinding } from "@/lib/content-intelligence/finding-schema";
 import type { SitecorePageData } from "@/lib/content-intelligence/types";
 

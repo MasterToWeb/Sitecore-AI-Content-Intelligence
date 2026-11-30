@@ -8,7 +8,15 @@ import { FindingsList } from "@/components/content-intelligence/findings-list";
 import { QualityBanner } from "@/components/content-intelligence/analysis-states";
 import { copyToClipboard as copyToClipboardWithFallback } from "@/lib/clipboard";
 import type { ContentAnalysis, Finding } from "@/lib/content-intelligence/types";
-import { AlertTriangle, BarChart2, CheckCircle, Download, FileSearch, RefreshCw, Sparkles } from "lucide-react";
+import {
+  AlertTriangle,
+  BarChart2,
+  CheckCircle,
+  Download,
+  FileSearch,
+  RefreshCw,
+  Sparkles,
+} from "lucide-react";
 import { useState } from "react";
 
 // Downloads are blocked in sandboxed iframes (no allow-downloads flag),
@@ -72,13 +80,17 @@ export function AnalysisResults({
         {warnings > 0 && (
           <div className="flex items-center gap-1.5">
             <AlertTriangle className="h-3.5 w-3.5 text-warning-500" />
-            <Badge colorScheme="warning">{warnings} Warning{warnings > 1 ? "s" : ""}</Badge>
+            <Badge colorScheme="warning">
+              {warnings} Warning{warnings > 1 ? "s" : ""}
+            </Badge>
           </div>
         )}
         {suggestions > 0 && (
           <div className="flex items-center gap-1.5">
             <Sparkles className="h-3.5 w-3.5 text-primary-fg" />
-            <Badge colorScheme="primary">{suggestions} Suggestion{suggestions > 1 ? "s" : ""}</Badge>
+            <Badge colorScheme="primary">
+              {suggestions} Suggestion{suggestions > 1 ? "s" : ""}
+            </Badge>
           </div>
         )}
         {analysis.findings.length === 0 && (
@@ -93,7 +105,7 @@ export function AnalysisResults({
 
       {/* Category breakdown */}
       <div>
-        <div className="flex items-center gap-2 mb-3">
+        <div className="mb-3 flex items-center gap-2">
           <BarChart2 className="h-4 w-4 text-muted-foreground" />
           <h3 className="text-sm font-semibold">Category Breakdown</h3>
         </div>
@@ -104,7 +116,7 @@ export function AnalysisResults({
 
       {/* Findings */}
       <div>
-        <div className="flex items-center gap-2 mb-3">
+        <div className="mb-3 flex items-center gap-2">
           <FileSearch className="h-4 w-4 text-muted-foreground" />
           <h3 className="text-sm font-semibold">Findings ({analysis.findings.length})</h3>
         </div>
@@ -119,7 +131,7 @@ export function AnalysisResults({
 
       {/* Footer: meta + actions */}
       <div className="space-y-3">
-        <div className="rounded-lg border bg-muted/40 divide-y divide-border text-xs">
+        <div className="divide-y divide-border rounded-lg border bg-muted/40 text-xs">
           {[
             { label: "Page", value: analysis.pageTitle, mono: true },
             { label: "Path", value: analysis.itemPath, mono: true, breakAll: true },
@@ -129,7 +141,9 @@ export function AnalysisResults({
           ].map(({ label, value, mono, breakAll }) => (
             <div key={label} className="flex gap-2 px-3 py-1.5">
               <span className="w-16 shrink-0 text-muted-foreground">{label}</span>
-              <span className={`text-foreground ${mono ? "font-mono" : ""} ${breakAll ? "break-all" : "truncate"}`}>
+              <span
+                className={`text-foreground ${mono ? "font-mono" : ""} ${breakAll ? "break-all" : "truncate"}`}
+              >
                 {value}
               </span>
             </div>
@@ -144,7 +158,7 @@ export function AnalysisResults({
             onClick={onReanalyze}
             disabled={reanalyzing}
           >
-            <RefreshCw className={`!w-3.5 !h-3.5 ${reanalyzing ? "animate-spin" : ""}`} />
+            <RefreshCw className={`!h-3.5 !w-3.5 ${reanalyzing ? "animate-spin" : ""}`} />
             {reanalyzing ? "Re-analyzing…" : "Re-analyze"}
           </Button>
           {prettyJson && (
@@ -154,16 +168,16 @@ export function AnalysisResults({
               size="sm"
               onClick={() => setShowLayoutJson((v) => !v)}
             >
-              <Download className="!w-3.5 !h-3.5" />
+              <Download className="!h-3.5 !w-3.5" />
               {showLayoutJson ? "Hide Layout JSON" : "Layout JSON"}
             </Button>
           )}
         </div>
 
         {showLayoutJson && prettyJson && (
-          <div className="rounded-lg border bg-muted/40 overflow-hidden">
-            <div className="flex items-center justify-between gap-2 px-3 py-2 border-b border-border">
-              <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">
+          <div className="overflow-hidden rounded-lg border bg-muted/40">
+            <div className="flex items-center justify-between gap-2 border-b border-border px-3 py-2">
+              <span className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
                 Layout JSON (presentationDetails)
               </span>
               <Button
@@ -175,7 +189,7 @@ export function AnalysisResults({
                 {copiedLayout ? "Copied!" : "Copy"}
               </Button>
             </div>
-            <pre className="text-xs font-mono p-3 overflow-auto max-h-64 leading-relaxed whitespace-pre-wrap break-all">
+            <pre className="max-h-64 overflow-auto p-3 font-mono text-xs leading-relaxed break-all whitespace-pre-wrap">
               {prettyJson}
             </pre>
           </div>

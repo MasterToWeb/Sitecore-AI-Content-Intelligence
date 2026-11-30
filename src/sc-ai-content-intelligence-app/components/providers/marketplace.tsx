@@ -1,18 +1,9 @@
 "use client";
 
-import {
-  type ApplicationContext,
-  ClientSDK,
-} from "@sitecore-marketplace-sdk/client";
+import { type ApplicationContext, ClientSDK } from "@sitecore-marketplace-sdk/client";
 import { XMC } from "@sitecore-marketplace-sdk/xmc";
 import type React from "react";
-import {
-  type ReactNode,
-  createContext,
-  useContext,
-  useEffect,
-  useState,
-} from "react";
+import { type ReactNode, createContext, useContext, useEffect, useState } from "react";
 
 interface ClientSDKProviderProps {
   children: ReactNode;
@@ -23,9 +14,7 @@ const CONNECT_TIMEOUT_MS = 15_000;
 const ClientSDKContext = createContext<ClientSDK | null>(null);
 const AppContextContext = createContext<ApplicationContext | null>(null);
 
-export const MarketplaceProvider: React.FC<ClientSDKProviderProps> = ({
-  children,
-}) => {
+export const MarketplaceProvider: React.FC<ClientSDKProviderProps> = ({ children }) => {
   const [client, setClient] = useState<ClientSDK | null>(null);
   const [appContext, setAppContext] = useState<ApplicationContext | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -108,9 +97,7 @@ export const MarketplaceProvider: React.FC<ClientSDKProviderProps> = ({
 
   return (
     <ClientSDKContext.Provider value={client}>
-      <AppContextContext.Provider value={appContext}>
-        {children}
-      </AppContextContext.Provider>
+      <AppContextContext.Provider value={appContext}>{children}</AppContextContext.Provider>
     </ClientSDKContext.Provider>
   );
 };
@@ -118,9 +105,7 @@ export const MarketplaceProvider: React.FC<ClientSDKProviderProps> = ({
 export const useMarketplaceClient = () => {
   const context = useContext(ClientSDKContext);
   if (!context) {
-    throw new Error(
-      "useMarketplaceClient must be used within a ClientSDKProvider",
-    );
+    throw new Error("useMarketplaceClient must be used within a ClientSDKProvider");
   }
   return context;
 };

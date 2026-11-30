@@ -2,13 +2,25 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // ─── In-memory Sitecore tree standing in for the Authoring GraphQL API ────────
 
-type Node = { itemId: string; name: string; path: string; templateId: string; fields: Record<string, string> };
+type Node = {
+  itemId: string;
+  name: string;
+  path: string;
+  templateId: string;
+  fields: Record<string, string>;
+};
 const tree = new Map<string, Node>(); // key: lower-cased path
 let seq = 0;
 const calls = { create: 0, update: 0 };
 
 function addNode(path: string, templateId = "seed"): Node {
-  const node: Node = { itemId: `id-${++seq}`, name: path.split("/").pop()!, path, templateId, fields: {} };
+  const node: Node = {
+    itemId: `id-${++seq}`,
+    name: path.split("/").pop()!,
+    path,
+    templateId,
+    fields: {},
+  };
   tree.set(path.toLowerCase(), node);
   return node;
 }
@@ -20,7 +32,10 @@ vi.mock("./authoring-gql", () => ({
     if (!node) return null;
     const prefix = `${node.path.toLowerCase()}/`;
     const children = [...tree.values()]
-      .filter((n) => n.path.toLowerCase().startsWith(prefix) && !n.path.slice(prefix.length).includes("/"))
+      .filter(
+        (n) =>
+          n.path.toLowerCase().startsWith(prefix) && !n.path.slice(prefix.length).includes("/"),
+      )
       .map((n) => ({ itemId: n.itemId, name: n.name }));
     return { itemId: node.itemId, children };
   }),
@@ -28,7 +43,12 @@ vi.mock("./authoring-gql", () => ({
     async (
       _c: unknown,
       _x: string,
-      input: { name: string; templateId: string; parentId: string; fields?: Array<{ name: string; value: string }> },
+      input: {
+        name: string;
+        templateId: string;
+        parentId: string;
+        fields?: Array<{ name: string; value: string }>;
+      },
     ) => {
       calls.create++;
       const parent = byId(input.parentId);
@@ -39,7 +59,13 @@ vi.mock("./authoring-gql", () => ({
     },
   ),
   updateItemFields: vi.fn(
-    async (_c: unknown, _x: string, itemId: string, _l: string, fields: Array<{ name: string; value: string }>) => {
+    async (
+      _c: unknown,
+      _x: string,
+      itemId: string,
+      _l: string,
+      fields: Array<{ name: string; value: string }>,
+    ) => {
       calls.update++;
       const node = byId(itemId)!;
       for (const f of fields) node.fields[f.name] = f.value;
@@ -71,8 +97,12 @@ describe("initializeSettings", () => {
     const settingsTpl = get(`${TPL}/AI CI Global Settings`)!;
     expect(settingsTpl.fields.__Icon).toBe("Apps/32x32/Options.png");
     expect(get(`${TPL}/AI CI Global Settings/Settings/AIVendor`)?.fields.Type).toBe("Droplink");
-    expect(get(`${TPL}/AI CI Global Settings/Settings/AIVendor`)?.fields.Source).toBe(`${MOD}/Vendors`);
-    expect(get(`${TPL}/AI CI Global Settings/Settings/EnableAIAnalysis`)?.fields.Source).toBeUndefined();
+    expect(get(`${TPL}/AI CI Global Settings/Settings/AIVendor`)?.fields.Source).toBe(
+      `${MOD}/Vendors`,
+    );
+    expect(
+      get(`${TPL}/AI CI Global Settings/Settings/EnableAIAnalysis`)?.fields.Source,
+    ).toBeUndefined();
 
     const std = get(`${TPL}/AI CI Global Settings/__Standard Values`)!;
     expect(std.templateId).toBe(settingsTpl.itemId);
@@ -80,7 +110,9 @@ describe("initializeSettings", () => {
     expect(settingsTpl.fields["__Standard values"]).toBe(std.itemId);
 
     expect(get(`${MOD}/Vendors/Anthropic`)?.fields.VendorName).toBe("anthropic");
-    expect(get(`${MOD}/Config/Reading Levels/high-school`)?.fields.DisplayText).toContain("High School");
+    expect(get(`${MOD}/Config/Reading Levels/high-school`)?.fields.DisplayText).toContain(
+      "High School",
+    );
     expect(get(`${MOD}/Config/Accessibility Levels/AAA`)).toBeDefined();
   });
 

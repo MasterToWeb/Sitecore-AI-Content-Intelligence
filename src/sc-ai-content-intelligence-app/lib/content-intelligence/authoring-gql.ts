@@ -87,7 +87,13 @@ function fieldsInput(fields: FieldValue[]): {
 export async function createItem(
   client: MarketplaceClient,
   contextId: string,
-  input: { name: string; templateId: string; parentId: string; language: string; fields?: FieldValue[] },
+  input: {
+    name: string;
+    templateId: string;
+    parentId: string;
+    language: string;
+    fields?: FieldValue[];
+  },
 ): Promise<string> {
   const f = fieldsInput(input.fields ?? []);
   const query = `
@@ -109,7 +115,8 @@ export async function createItem(
     },
   );
   const id = data.createItem?.item?.itemId;
-  if (!id) throw new AuthoringGqlError(`Sitecore did not return an ID for new item "${input.name}".`);
+  if (!id)
+    throw new AuthoringGqlError(`Sitecore did not return an ID for new item "${input.name}".`);
   return id;
 }
 
@@ -157,7 +164,10 @@ export async function getItemByPath(
   language: string,
 ): Promise<{ itemId: string; children: Array<{ itemId: string; name: string }> } | null> {
   const data = await authoringGql<{
-    item?: { itemId?: string; children?: { nodes?: Array<{ itemId?: string; name?: string }> } } | null;
+    item?: {
+      itemId?: string;
+      children?: { nodes?: Array<{ itemId?: string; name?: string }> };
+    } | null;
   }>(client, contextId, ITEM_BY_PATH_QUERY, { path, language });
   if (!data.item?.itemId) return null;
   return {

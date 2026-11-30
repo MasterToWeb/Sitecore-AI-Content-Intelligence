@@ -224,7 +224,11 @@ export async function fetchFieldState(
   language: string,
 ): Promise<FieldState | null> {
   const data = await authoringGql<{
-    item?: { version?: number; revision?: { value?: string }; target?: { value?: string } | null } | null;
+    item?: {
+      version?: number;
+      revision?: { value?: string };
+      target?: { value?: string } | null;
+    } | null;
   }>(client, contextId, FIELD_STATE_QUERY, { itemId: formatGuid(itemId), language, fieldName });
   if (!data.item) return null;
   return {
@@ -253,10 +257,15 @@ export async function fetchPageFields(
   page: { itemId: string; path: string; language: string; presentationDetails?: string },
 ): Promise<PageFieldsResult> {
   const { language } = page;
-  const pageData = await authoringGql<{ item?: GqlItem | null }>(client, contextId, GET_PAGE_QUERY, {
-    itemId: formatGuid(page.itemId),
-    language,
-  });
+  const pageData = await authoringGql<{ item?: GqlItem | null }>(
+    client,
+    contextId,
+    GET_PAGE_QUERY,
+    {
+      itemId: formatGuid(page.itemId),
+      language,
+    },
+  );
   const pageItem = pageData.item;
   if (!pageItem) throw new Error("The current page could not be loaded from Sitecore.");
 
@@ -288,16 +297,25 @@ export async function fetchPageFields(
       found++;
       dsFields.push(...collectItemFields(item, itemLabel(item), seen));
     });
-    return { fields: [...pageFields, ...dsFields], datasourceSource: "layout", datasourceCount: found };
+    return {
+      fields: [...pageFields, ...dsFields],
+      datasourceSource: "layout",
+      datasourceCount: found,
+    };
   }
 
   // Fallback: local datasources under <page>/Data (never sibling or child pages)
   if (page.path) {
     try {
-      const data = await authoringGql<{ item?: GqlItem | null }>(client, contextId, GET_LOCAL_DATA_QUERY, {
-        path: `${page.path.replace(/\/$/, "")}/Data`,
-        language,
-      });
+      const data = await authoringGql<{ item?: GqlItem | null }>(
+        client,
+        contextId,
+        GET_LOCAL_DATA_QUERY,
+        {
+          path: `${page.path.replace(/\/$/, "")}/Data`,
+          language,
+        },
+      );
       const children = data.item?.children?.nodes ?? [];
       if (children.length > 0) {
         const dsFields = children.flatMap((c) => collectItemFields(c, itemLabel(c), seen));

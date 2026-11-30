@@ -55,8 +55,8 @@ export function useContentAnalysis() {
   const fieldsRef = useRef<FieldData[]>([]);
 
   const contextId =
-    (appContext?.resourceAccess?.[0] as { context?: { preview?: string } } | undefined)
-      ?.context?.preview ?? "";
+    (appContext?.resourceAccess?.[0] as { context?: { preview?: string } } | undefined)?.context
+      ?.preview ?? "";
 
   // Load settings from Sitecore once the SDK is ready
   useEffect(() => {
@@ -167,7 +167,6 @@ export function useContentAnalysis() {
       setAnalysis(result);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Analysis failed. Please retry.");
-
     } finally {
       setAnalyzing(false);
       setAnalyzeStep("");
@@ -190,7 +189,8 @@ export function useContentAnalysis() {
           ? formatItemId(finding.sourceItemId)
           : formatItemId(pageInfo.id as string);
         const field = fieldsRef.current.find(
-          (f) => f.id === finding.fieldId && (f.sourceItemId ?? null) === (finding.sourceItemId ?? null),
+          (f) =>
+            f.id === finding.fieldId && (f.sourceItemId ?? null) === (finding.sourceItemId ?? null),
         );
         const realFieldName = field?.baseName ?? field?.name;
 
@@ -223,7 +223,9 @@ export function useContentAnalysis() {
               ],
               language,
               site: (siteInfo?.name as string) ?? "",
-              revision: state?.revision ?? (finding.sourceItemId ? undefined : (pageInfo.revision as string)),
+              revision:
+                state?.revision ??
+                (finding.sourceItemId ? undefined : (pageInfo.revision as string)),
               pageVersion: state?.version ?? (pageInfo.version as number) ?? 1,
             },
             query: { sitecoreContextId: contextId },

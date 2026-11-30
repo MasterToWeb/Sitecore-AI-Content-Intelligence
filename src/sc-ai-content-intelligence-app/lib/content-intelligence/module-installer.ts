@@ -34,12 +34,11 @@ const A11Y_LEVELS_PATH = MODULE_PATHS.accessibilityLevels;
 
 interface FieldDef {
   name: string;
-  type: string;    // "Checkbox" | "Integer" | "Multi-Line Text" | "Droplink" | "Droplist" | "Single-Line Text"
+  type: string; // "Checkbox" | "Integer" | "Multi-Line Text" | "Droplink" | "Droplist" | "Single-Line Text"
   title: string;
   help: string;
   source?: string; // for Droplink / Droplist
 }
-
 
 // ─── Field definitions ────────────────────────────────────────────────────────
 
@@ -209,34 +208,37 @@ const CONFIG_OPTION_FIELDS: FieldDef[] = [
 // ─── __Standard Values defaults ───────────────────────────────────────────────
 
 const SETTINGS_STANDARD_VALUES: Record<string, string> = {
-  EnableAIAnalysis:     "1",
-  PreferredTone:        "formal",
-  ReadingLevel:         "college",
-  MetaDescMinChars:     "70",
-  MetaDescMaxChars:     "165",
-  TitleMinChars:        "10",
-  TitleMaxChars:        "70",
-  BodyMinWords:         "100",
+  EnableAIAnalysis: "1",
+  PreferredTone: "formal",
+  ReadingLevel: "college",
+  MetaDescMinChars: "70",
+  MetaDescMaxChars: "165",
+  TitleMinChars: "10",
+  TitleMaxChars: "70",
+  BodyMinWords: "100",
   PassiveVoiceThreshold: "40",
-  WeightAccessibility:  "30",
-  WeightSEO:            "25",
-  WeightReadability:    "20",
-  WeightCompleteness:   "15",
-  WeightGovernance:     "10",
+  WeightAccessibility: "30",
+  WeightSEO: "25",
+  WeightReadability: "20",
+  WeightCompleteness: "15",
+  WeightGovernance: "10",
   AccessibilityThreshold: "AA",
 };
 
 const VENDOR_ANTHROPIC_STANDARD_VALUES: Record<string, string> = {
   VendorName: "anthropic",
-  ModelName:  DEFAULT_MODELS.anthropic,
+  ModelName: DEFAULT_MODELS.anthropic,
 };
 
 const VENDOR_OPENAI_STANDARD_VALUES: Record<string, string> = {
   VendorName: "openai",
-  ModelName:  DEFAULT_MODELS.openai,
+  ModelName: DEFAULT_MODELS.openai,
 };
 
-const CONFIG_OPTIONS: Record<"tones" | "readingLevels" | "accessibilityLevels", Array<{ name: string; displayText: string }>> = {
+const CONFIG_OPTIONS: Record<
+  "tones" | "readingLevels" | "accessibilityLevels",
+  Array<{ name: string; displayText: string }>
+> = {
   tones: [
     { name: "formal", displayText: "Formal" },
     { name: "conversational", displayText: "Conversational" },
@@ -300,7 +302,11 @@ async function requireItem(ctx: Ctx, path: string): Promise<{ itemId: string; pa
 }
 
 /** Runs `fn` over `items` with limited concurrency. */
-async function inBatches<T>(items: T[], size: number, fn: (item: T) => Promise<unknown>): Promise<void> {
+async function inBatches<T>(
+  items: T[],
+  size: number,
+  fn: (item: T) => Promise<unknown>,
+): Promise<void> {
   for (let i = 0; i < items.length; i += size) {
     await Promise.all(items.slice(i, i + size).map(fn));
   }
@@ -345,7 +351,11 @@ const TEMPLATE_SPECS = {
 } satisfies Record<string, TemplateSpec>;
 
 /** Ensures a template, its section, every field, and (optionally) standard values. */
-async function ensureTemplate(ctx: Ctx, folder: { itemId: string; path: string }, spec: TemplateSpec): Promise<string> {
+async function ensureTemplate(
+  ctx: Ctx,
+  folder: { itemId: string; path: string },
+  spec: TemplateSpec,
+): Promise<string> {
   const template = await ensureChild(ctx, folder, spec.name, SYSTEM_TEMPLATES.template, [
     { name: "__Icon", value: spec.icon },
   ]);
@@ -373,7 +383,13 @@ async function ensureTemplate(ctx: Ctx, folder: { itemId: string; path: string }
 
   if (spec.standardValues) {
     // __Standard Values is a child of the template, created from the template itself.
-    const std = await ensureChild(ctx, template, "__Standard Values", template.itemId, toFieldValues(spec.standardValues));
+    const std = await ensureChild(
+      ctx,
+      template,
+      "__Standard Values",
+      template.itemId,
+      toFieldValues(spec.standardValues),
+    );
     if (std.created) {
       await updateItemFields(ctx.client, ctx.contextId, template.itemId, ctx.language, [
         { name: "__Standard values", value: std.itemId },
@@ -409,7 +425,12 @@ export async function initializeSettings(
     // 1. Templates under /sitecore/templates/modules/AI Content Intelligence
     const templatesRoot = await requireItem(ctx, "/sitecore/templates");
     const modulesFolder = await ensureChild(ctx, templatesRoot, "modules", SYSTEM_TEMPLATES.folder);
-    const tplFolder = await ensureChild(ctx, modulesFolder, "AI Content Intelligence", SYSTEM_TEMPLATES.folder);
+    const tplFolder = await ensureChild(
+      ctx,
+      modulesFolder,
+      "AI Content Intelligence",
+      SYSTEM_TEMPLATES.folder,
+    );
     const [settingsTemplateId, vendorTemplateId, optionTemplateId] = await Promise.all([
       ensureTemplate(ctx, tplFolder, TEMPLATE_SPECS.settings),
       ensureTemplate(ctx, tplFolder, TEMPLATE_SPECS.vendor),
@@ -418,7 +439,12 @@ export async function initializeSettings(
 
     // 2. Module items under /sitecore/system/modules/AI Content Intelligence
     const systemModules = await requireItem(ctx, "/sitecore/system/modules");
-    const root = await ensureChild(ctx, systemModules, "AI Content Intelligence", SYSTEM_TEMPLATES.folder);
+    const root = await ensureChild(
+      ctx,
+      systemModules,
+      "AI Content Intelligence",
+      SYSTEM_TEMPLATES.folder,
+    );
 
     const ensureOptions = async (
       parent: { itemId: string; path: string },
@@ -428,7 +454,9 @@ export async function initializeSettings(
       const folder = await ensureChild(ctx, parent, folderName, SYSTEM_TEMPLATES.folder);
       await Promise.all(
         options.map((o) =>
-          ensureChild(ctx, folder, o.name, optionTemplateId, [{ name: "DisplayText", value: o.displayText }]),
+          ensureChild(ctx, folder, o.name, optionTemplateId, [
+            { name: "DisplayText", value: o.displayText },
+          ]),
         ),
       );
     };
@@ -438,8 +466,20 @@ export async function initializeSettings(
       (async () => {
         const vendors = await ensureChild(ctx, root, "Vendors", SYSTEM_TEMPLATES.folder);
         const [anthropic, openai] = await Promise.all([
-          ensureChild(ctx, vendors, "Anthropic", vendorTemplateId, toFieldValues(VENDOR_ANTHROPIC_STANDARD_VALUES)),
-          ensureChild(ctx, vendors, "OpenAI", vendorTemplateId, toFieldValues(VENDOR_OPENAI_STANDARD_VALUES)),
+          ensureChild(
+            ctx,
+            vendors,
+            "Anthropic",
+            vendorTemplateId,
+            toFieldValues(VENDOR_ANTHROPIC_STANDARD_VALUES),
+          ),
+          ensureChild(
+            ctx,
+            vendors,
+            "OpenAI",
+            vendorTemplateId,
+            toFieldValues(VENDOR_OPENAI_STANDARD_VALUES),
+          ),
         ]);
         result.vendorItemIds = { anthropic: anthropic.itemId, openai: openai.itemId };
       })(),
