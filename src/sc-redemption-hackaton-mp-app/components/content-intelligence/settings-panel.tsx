@@ -10,14 +10,17 @@ import {
   checkInitialized,
   DEFAULT_SETTINGS,
   fetchSettings,
+  fetchServerAIConfig,
   fetchVendorConfig,
   fetchVendorItems,
   initializeSettings,
   MODULE_ROOT_PATH,
+  needsSitecoreKey,
   normalizeGuid,
   saveSettingsFields,
   saveVendorFields,
 } from "@/lib/content-intelligence/settings";
+import { DEFAULT_MODELS, type ServerAIConfig } from "@/lib/content-intelligence/models";
 import type { VendorConfig, VendorItem } from "@/lib/content-intelligence/settings";
 import type { ContentIntelligenceSettings } from "@/lib/content-intelligence/types";
 import { useMarketplaceClient } from "@/components/providers/marketplace";
@@ -83,6 +86,7 @@ export function SettingsPanel({ contextId, onSettingsSaved }: SettingsPanelProps
   const [saveStatus, setSaveStatus] = useState<"idle" | "success" | "error">("idle");
   const [saveError, setSaveError] = useState<string | null>(null);
   const [initError, setInitError] = useState<string | null>(null);
+  const [serverConfig, setServerConfig] = useState<ServerAIConfig | null>(null);
 
   // Populate inline vendor credential fields when the selected vendor changes
   function syncVendorFields(selectedItemId: string | null, items: VendorItem[]) {
@@ -101,9 +105,11 @@ export function SettingsPanel({ contextId, onSettingsSaved }: SettingsPanelProps
         setInitState("uninitialized");
         return;
       }
+      const cfg = await fetchServerAIConfig();
+      setServerConfig(cfg);
       const [loaded, vendors] = await Promise.all([
         fetchSettings(client, contextId),
-        fetchVendorItems(client, contextId),
+        fetchVendorItems(client, contextId, cfg),
       ]);
       setForm(loaded);
       setVendorItems(vendors);
@@ -124,9 +130,11 @@ export function SettingsPanel({ contextId, onSettingsSaved }: SettingsPanelProps
     try {
       const result = await initializeSettings(client, contextId);
       if (result.success) {
+        const cfg = serverConfig ?? (await fetchServerAIConfig());
+        setServerConfig(cfg);
         const [loaded, vendors] = await Promise.all([
           fetchSettings(client, contextId),
-          fetchVendorItems(client, contextId),
+          fetchVendorItems(client, contextId, cfg),
         ]);
         setForm(loaded);
         setVendorItems(vendors);
@@ -140,7 +148,7 @@ export function SettingsPanel({ contextId, onSettingsSaved }: SettingsPanelProps
       setInitError(err instanceof Error ? err.message : "Initialization failed");
       setInitState("uninitialized");
     }
-  }, [client, contextId]);
+  }, [client, contextId, serverConfig]);
 
   const handleVendorChange = useCallback((itemId: string) => {
     setForm((f) => ({ ...f, vendorItemId: itemId || null }));
@@ -178,11 +186,18 @@ export function SettingsPanel({ contextId, onSettingsSaved }: SettingsPanelProps
       };
       await saveSettingsFields(client, form.settingsItemId, contextId, fieldValues);
 
-      // Save vendor credentials if a vendor is selected
+      // Save vendor model (and the fallback API key only where BYOK applies)
+      const selectedVendor = vendorItems.find(
+        (v) => v.itemId.toUpperCase() === form.vendorItemId?.toUpperCase(),
+      );
+      const byok = !!selectedVendor && needsSitecoreKey(selectedVendor.vendor, serverConfig);
       if (form.vendorItemId) {
-        await saveVendorFields(client, form.vendorItemId, contextId, vendorApiKey, vendorModelName);
+        await saveVendorFields(client, form.vendorItemId, contextId, {
+          modelName: vendorModelName,
+          apiKey: byok ? vendorApiKey : undefined,
+        });
         // Refresh vendor items so inline fields reflect saved values
-        const updatedVendors = await fetchVendorItems(client, contextId);
+        const updatedVendors = await fetchVendorItems(client, contextId, serverConfig);
         setVendorItems(updatedVendors);
       }
 
@@ -190,25 +205,16 @@ export function SettingsPanel({ contextId, onSettingsSaved }: SettingsPanelProps
       const updated = await fetchSettings(client, contextId);
       setForm(updated);
 
-      // Build vendor config from in-memory form state so the just-saved API key is
-      // immediately available for AI calls — avoids a cache miss when re-reading from
-      // Sitecore immediately after writing.
-      let vendorConfig: VendorConfig | null = null;
-      if (form.vendorItemId && vendorApiKey) {
-        const selectedVendor = vendorItems.find((v) => v.itemId === form.vendorItemId);
-        if (selectedVendor) {
-          vendorConfig = {
+      // Build vendor config from in-memory form state so the just-saved values are
+      // immediately available — avoids a stale read right after writing.
+      const vendorConfig: VendorConfig = selectedVendor
+        ? {
             vendor: selectedVendor.vendor,
-            apiKey: vendorApiKey,
-            model: vendorModelName || (selectedVendor.vendor === "anthropic" ? "claude-sonnet-4-6" : "gpt-4o"),
+            model: vendorModelName || DEFAULT_MODELS[selectedVendor.vendor],
             itemId: form.vendorItemId,
-          };
-        }
-      }
-      // Fall back to fetching from Sitecore if we can't construct it from form state
-      if (!vendorConfig) {
-        vendorConfig = await fetchVendorConfig(client, contextId, updated.aiVendor);
-      }
+            apiKey: byok ? vendorApiKey || undefined : undefined,
+          }
+        : await fetchVendorConfig(client, contextId, updated.aiVendor, serverConfig);
       onSettingsSaved(updated, vendorConfig);
     } catch (err) {
       setSaveStatus("error");
@@ -216,7 +222,7 @@ export function SettingsPanel({ contextId, onSettingsSaved }: SettingsPanelProps
     } finally {
       setSaving(false);
     }
-  }, [client, contextId, form, vendorApiKey, vendorModelName, onSettingsSaved]);
+  }, [client, contextId, form, vendorApiKey, vendorModelName, vendorItems, serverConfig, onSettingsSaved]);
 
   const weightSum =
     form.categoryWeights.accessibility +
@@ -346,19 +352,31 @@ export function SettingsPanel({ contextId, onSettingsSaved }: SettingsPanelProps
           {/* Inline vendor credentials — shown when a vendor is selected */}
           {selectedVendorItem && (
             <div className="ml-3 pl-3 border-l-2 border-border space-y-3">
-              <FieldRow
-                label="API Key"
-                hint={`${selectedVendorItem.vendor === "anthropic" ? "Anthropic" : "OpenAI"} API key — stored in Sitecore`}
-              >
-                <input
-                  type="password"
-                  value={vendorApiKey}
-                  onChange={(e) => setVendorApiKey(e.target.value)}
-                  placeholder={selectedVendorItem.vendor === "anthropic" ? "sk-ant-…" : "sk-…"}
-                  className={INPUT_CLS}
-                  autoComplete="off"
-                />
-              </FieldRow>
+              {serverConfig?.envVendors.includes(selectedVendorItem.vendor) ? (
+                <p className="text-xs text-muted-foreground">
+                  <CheckCircle2 className="inline h-3 w-3 mr-1 text-success-500" />
+                  API key is configured securely on the app server.
+                </p>
+              ) : needsSitecoreKey(selectedVendorItem.vendor, serverConfig) ? (
+                <FieldRow
+                  label="API Key (fallback)"
+                  hint="No server key is configured for this vendor. This key is stored in plain text in Sitecore and is readable by authors with access to the vendor item. Prefer a server environment key."
+                >
+                  <input
+                    type="password"
+                    value={vendorApiKey}
+                    onChange={(e) => setVendorApiKey(e.target.value)}
+                    placeholder={selectedVendorItem.vendor === "anthropic" ? "sk-ant-…" : "sk-…"}
+                    className={INPUT_CLS}
+                    autoComplete="off"
+                  />
+                </FieldRow>
+              ) : (
+                <p className="text-xs text-danger-fg">
+                  No API key is configured on the app server for this vendor. Ask your administrator
+                  to set {selectedVendorItem.vendor === "anthropic" ? "ANTHROPIC_API_KEY" : "OPENAI_API_KEY"}.
+                </p>
+              )}
               <FieldRow
                 label="Model Name"
                 hint="Leave blank to use the default model for this vendor"
@@ -367,7 +385,7 @@ export function SettingsPanel({ contextId, onSettingsSaved }: SettingsPanelProps
                   type="text"
                   value={vendorModelName}
                   onChange={(e) => setVendorModelName(e.target.value)}
-                  placeholder={selectedVendorItem.vendor === "anthropic" ? "claude-sonnet-4-6" : "gpt-4o"}
+                  placeholder={DEFAULT_MODELS[selectedVendorItem.vendor]}
                   className={INPUT_CLS}
                 />
               </FieldRow>

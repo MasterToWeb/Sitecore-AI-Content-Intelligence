@@ -1,6 +1,7 @@
 "use client";
 
 import type { ContentIntelligenceSettings } from "./types";
+import { DEFAULT_MODELS, type AIVendor, type ServerAIConfig } from "./models";
 import type { useMarketplaceClient } from "@/components/providers/marketplace";
 
 // ─── Paths & constants ────────────────────────────────────────────────────────
@@ -249,109 +250,149 @@ export async function fetchSettings(
 // ─── fetchVendorConfig ────────────────────────────────────────────────────────
 
 export interface VendorConfig {
-  vendor: "anthropic" | "openai";
-  apiKey: string;
+  vendor: AIVendor;
   model: string;
-  itemId: string;
+  itemId: string | null;
+  /**
+   * Sitecore-stored API key. Only read when the server allows the BYOK fallback
+   * (ALLOW_SITECORE_KEYS=true) AND the server has no env key for this vendor.
+   */
+  apiKey?: string;
 }
 
 export interface VendorItem {
   itemId: string;
-  vendor: "anthropic" | "openai";
-  apiKey: string;
+  vendor: AIVendor;
   modelName: string;
+  /** Only populated when the BYOK fallback is enabled on the server. */
+  apiKey?: string;
+}
+
+// Fetch only the named fields so the APIKey value never leaves Sitecore unless asked for.
+const GET_VENDOR_QUERY = `
+  query GetVendor($path: String!, $language: String!) {
+    item(where: { path: $path, language: $language }) {
+      itemId
+      modelName: field(name: "ModelName") { value }
+    }
+  }
+`;
+
+const GET_VENDOR_WITH_KEY_QUERY = `
+  query GetVendorWithKey($path: String!, $language: String!) {
+    item(where: { path: $path, language: $language }) {
+      itemId
+      modelName: field(name: "ModelName") { value }
+      apiKey: field(name: "APIKey") { value }
+    }
+  }
+`;
+
+type GqlVendorResult = {
+  item?: { itemId?: string; modelName?: { value?: string }; apiKey?: { value?: string } };
+} | null;
+
+async function fetchVendorItem(
+  client: Client,
+  contextId: string,
+  vendor: AIVendor,
+  includeApiKey: boolean,
+  language: string,
+): Promise<VendorItem | null> {
+  const data = (await gqlQuery(
+    client,
+    contextId,
+    includeApiKey ? GET_VENDOR_WITH_KEY_QUERY : GET_VENDOR_QUERY,
+    { path: vendor === "anthropic" ? ANTHROPIC_PATH : OPENAI_PATH, language },
+  )) as GqlVendorResult;
+  const item = data?.item;
+  if (!item?.itemId) return null;
+  return {
+    // Normalise to {UPPERCASE} so it matches the Droplink value stored in Global Settings
+    itemId: normalizeGuid(item.itemId),
+    vendor,
+    modelName: item.modelName?.value?.trim() ?? "",
+    apiKey: includeApiKey ? item.apiKey?.value?.trim() || undefined : undefined,
+  };
+}
+
+/** Whether the client should read the Sitecore-stored key for this vendor. */
+export function needsSitecoreKey(vendor: AIVendor, serverConfig: ServerAIConfig | null): boolean {
+  return !!serverConfig?.allowSitecoreKeys && !serverConfig.envVendors.includes(vendor);
 }
 
 /**
- * Reads both vendor items. Returns config for the preferred vendor,
- * or the first one that has an API key configured.
+ * Resolves the vendor + model to request. The vendor's API key is read from Sitecore
+ * only when the server has no env key for it and the BYOK fallback is enabled.
  */
 export async function fetchVendorConfig(
   client: Client,
   contextId: string,
-  preferredVendor: "anthropic" | "openai" | null,
+  preferredVendor: AIVendor | null,
+  serverConfig: ServerAIConfig | null,
   language = "en",
-): Promise<VendorConfig | null> {
-  const paths: Array<{ path: string; vendor: "anthropic" | "openai" }> =
-    preferredVendor === "openai"
-      ? [{ path: OPENAI_PATH, vendor: "openai" }, { path: ANTHROPIC_PATH, vendor: "anthropic" }]
-      : [{ path: ANTHROPIC_PATH, vendor: "anthropic" }, { path: OPENAI_PATH, vendor: "openai" }];
-
-  for (const { path, vendor } of paths) {
-    const data = await gqlQuery(client, contextId, GET_ITEM_BY_PATH_QUERY, { path, language });
-    const item = data?.item;
-    if (!item?.itemId) continue;
-    const nodes = item.fields?.nodes ?? [];
-    const apiKey = getField(nodes, "APIKey");
-    if (!apiKey) continue;
-    const model = getField(nodes, "ModelName") || (vendor === "anthropic" ? "claude-sonnet-4-6" : "gpt-4o");
-    return { vendor, apiKey, model, itemId: item.itemId };
-  }
-  return null;
+): Promise<VendorConfig> {
+  const vendor: AIVendor = preferredVendor ?? serverConfig?.envVendors[0] ?? "anthropic";
+  const item = await fetchVendorItem(
+    client,
+    contextId,
+    vendor,
+    needsSitecoreKey(vendor, serverConfig),
+    language,
+  );
+  return {
+    vendor,
+    model: item?.modelName || DEFAULT_MODELS[vendor],
+    itemId: item?.itemId ?? null,
+    apiKey: item?.apiKey,
+  };
 }
 
 /**
- * Returns both vendor items (Anthropic + OpenAI) with their current APIKey/ModelName values.
- * Used by Settings Panel to populate the vendor selector and inline credential fields.
+ * Returns both vendor items (Anthropic + OpenAI) for the Settings Panel vendor selector.
+ * API keys are included only for vendors where the BYOK fallback applies.
  */
 export async function fetchVendorItems(
   client: Client,
   contextId: string,
+  serverConfig: ServerAIConfig | null,
   language = "en",
 ): Promise<VendorItem[]> {
-  const entries: Array<{ path: string; vendor: "anthropic" | "openai" }> = [
-    { path: ANTHROPIC_PATH, vendor: "anthropic" },
-    { path: OPENAI_PATH, vendor: "openai" },
-  ];
-  const results: VendorItem[] = [];
-  for (const { path, vendor } of entries) {
-    const data = await gqlQuery(client, contextId, GET_ITEM_BY_PATH_QUERY, { path, language });
-    const item = data?.item;
-    if (!item?.itemId) continue;
-    const nodes = item.fields?.nodes ?? [];
-    results.push({
-      // Normalise to {UPPERCASE} so it matches the Droplink value stored in Global Settings
-      itemId: normalizeGuid(item.itemId),
-      vendor,
-      apiKey: getField(nodes, "APIKey"),
-      modelName: getField(nodes, "ModelName"),
-    });
-  }
-  return results;
+  const items = await Promise.all(
+    (["anthropic", "openai"] as const).map((vendor) =>
+      fetchVendorItem(client, contextId, vendor, needsSitecoreKey(vendor, serverConfig), language),
+    ),
+  );
+  return items.filter((v): v is VendorItem => v !== null);
 }
 
 /**
- * Saves APIKey and ModelName to a vendor item using the authoring GQL
- * updateItem mutation (not xmc.pages.saveFields, which requires a site context).
+ * Saves ModelName (and, only when explicitly provided, APIKey) to a vendor item
+ * using the authoring GQL updateItem mutation.
  */
 export async function saveVendorFields(
   client: Client,
   vendorItemId: string,
   contextId: string,
-  apiKey: string,
-  modelName: string,
+  values: { modelName: string; apiKey?: string },
 ): Promise<void> {
-  const fields: Array<{ name: string; value: string }> = [];
-  if (apiKey !== undefined) fields.push({ name: "APIKey", value: apiKey });
-  if (modelName !== undefined) fields.push({ name: "ModelName", value: modelName });
-  if (fields.length === 0) return;
-  await gqlUpdateByName(client, contextId, vendorItemId, "en", fields);
+  const fields: Array<{ name: string; value: string }> = [
+    { name: "ModelName", value: values.modelName },
+  ];
+  if (values.apiKey !== undefined) fields.push({ name: "APIKey", value: values.apiKey });
+  const ok = await gqlUpdateByName(client, contextId, vendorItemId, "en", fields);
+  if (!ok) throw new Error("Failed to save vendor settings. Check content authoring permissions.");
 }
 
-// ─── hasVendorApiKey ──────────────────────────────────────────────────────────
-
-/** Returns true if at least one vendor item has an API key stored. */
-export async function hasVendorApiKey(
-  client: Client,
-  contextId: string,
-  language = "en",
-): Promise<boolean> {
-  for (const path of [ANTHROPIC_PATH, OPENAI_PATH]) {
-    const data = await gqlQuery(client, contextId, GET_ITEM_BY_PATH_QUERY, { path, language });
-    const nodes = data?.item?.fields?.nodes ?? [];
-    if (getField(nodes, "APIKey")) return true;
+/** Fetches the server's non-secret AI configuration. Returns null if unreachable. */
+export async function fetchServerAIConfig(): Promise<ServerAIConfig | null> {
+  try {
+    const res = await fetch("/api/content-intelligence/config", { cache: "no-store" });
+    if (!res.ok) return null;
+    return (await res.json()) as ServerAIConfig;
+  } catch {
+    return null;
   }
-  return false;
 }
 
 // ─── initializeSettings ───────────────────────────────────────────────────────
@@ -638,7 +679,7 @@ const SETTINGS_FIELDS: FieldDef[] = [
     name: "AIVendor",
     type: "Droplink",
     title: "AI Vendor",
-    help: "Select the AI provider to use for analysis. The selected vendor item must have a valid API key stored in its APIKey field.",
+    help: "Select the AI provider to use for analysis. API keys are configured in the app server environment (ANTHROPIC_API_KEY / OPENAI_API_KEY).",
     source: `${VENDORS_PATH}`,
   },
   {
@@ -771,7 +812,7 @@ const VENDOR_FIELDS: FieldDef[] = [
     name: "APIKey",
     type: "Single-Line Text",
     title: "API Key",
-    help: "The API key for this vendor. Stored in plain text — ensure this item's security settings restrict read access to trusted roles only. Can be entered directly in the Settings Panel.",
+    help: "OPTIONAL fallback API key, used only when the app server sets ALLOW_SITECORE_KEYS=true and has no environment key for this vendor. Stored in plain text and readable by any author with read access to this item; prefer server environment keys.",
   },
   {
     name: "ModelName",
@@ -812,12 +853,12 @@ const SETTINGS_STANDARD_VALUES: Record<string, string> = {
 
 const VENDOR_ANTHROPIC_STANDARD_VALUES: Record<string, string> = {
   VendorName: "anthropic",
-  ModelName:  "claude-sonnet-4-6",
+  ModelName:  DEFAULT_MODELS.anthropic,
 };
 
 const VENDOR_OPENAI_STANDARD_VALUES: Record<string, string> = {
   VendorName: "openai",
-  ModelName:  "gpt-4o",
+  ModelName:  DEFAULT_MODELS.openai,
 };
 
 type TemplateIds = {

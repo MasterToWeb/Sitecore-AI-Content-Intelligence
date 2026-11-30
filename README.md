@@ -30,7 +30,7 @@ The extension embeds inside Sitecore Pages as a sidebar panel. When an editor op
 
 Findings are grouped by category (Accessibility, SEO, Readability, Completeness, Governance), colour-coded by severity (Critical / Warning / Suggestion), and include a one-click **Apply Fix** button that writes the AI-suggested replacement value directly back to the Sitecore field without leaving the editor.
 
-All configuration — thresholds, weights, banned phrases, content vibe, vendor API keys — lives in Sitecore content items and is editable via the **Settings** tab inside the extension.
+All configuration — thresholds, weights, banned phrases, content vibe, vendor and model selection — lives in Sitecore content items (AI provider API keys live in the app server environment) and is editable via the **Settings** tab inside the extension.
 
 _See full documentation in this file._
 
@@ -77,15 +77,21 @@ Copy the example file and fill in your values:
 cp .env.local.example .env.local
 ```
 
-Open `.env.local` and set the following (API keys can alternatively be stored in Sitecore — see Part 2):
+Open `.env.local` (or your host's secret store, such as Vercel Environment Variables) and set at least one provider key. Keys stay on the server and are never sent to the browser.
 
 ```env
-# Optional: used as fallback if no API key is stored in Sitecore
 ANTHROPIC_API_KEY=sk-ant-...
 OPENAI_API_KEY=sk-...
 
 # Optional: force a specific provider (anthropic | openai). Auto-detected when omitted.
 AI_PROVIDER=anthropic
+
+# Optional: allow a key stored in Sitecore as a fallback for vendors with no key above.
+# The Sitecore key is plain text and readable by authors. Leave off unless tenants must bring their own key.
+ALLOW_SITECORE_KEYS=false
+
+# Optional: max /analyze requests per client IP per minute (default 20, 0 disables)
+RATE_LIMIT_PER_MINUTE=20
 ```
 
 #### 1.4 — Build and start
@@ -181,13 +187,12 @@ After initialization, open the **Settings** tab in the extension to complete con
 #### Configure your AI vendor
 
 1. Select **Anthropic (Claude)** or **OpenAI (GPT)** from the AI Vendor dropdown
-2. Enter your **API Key** and the desired **Model Name** (e.g. `claude-sonnet-4-6` or `gpt-4o`)
+2. Optionally set the **Model Name** (e.g. `claude-sonnet-4-6` or `gpt-4o`)
 3. Click **Save Settings**
-4. **JUDGING NOTE:  If you do not have a valid API key to utilize the credits, please reach out to me on slack or email and I can provide them**
 
-<img src="docs/images/settings1.png" alt="Vendor API key configuration in the Settings panel" />
+<img src="docs/images/settings1.png" alt="Vendor configuration in the Settings panel" />
 
-The API key is stored directly in the Sitecore vendor item — it is not stored in the app or any external secret store. Restrict read access to the vendor items in Sitecore's security editor as appropriate for your environment.
+API keys come from the app server's environment variables (see Part 1.3), and the Settings tab shows whether a server key is configured for the selected vendor. Only when the server sets `ALLOW_SITECORE_KEYS=true` *and* has no key for that vendor does the Settings tab show an **API Key (fallback)** field. That key is stored in plain text on the Sitecore vendor item, so if you use it, restrict read access to the vendor items in Sitecore's security editor.
 
 ---
 
@@ -271,8 +276,8 @@ The **Settings** tab exposes all module configuration. Changes take effect on th
 | Setting | Description |
 |---------|-------------|
 | Enable AI Analysis | Toggle AI semantic analysis on/off. Rules-engine checks always run. |
-| AI Vendor | Select Anthropic or OpenAI. The vendor item must have a valid API key. |
-| API Key | Vendor API key — stored in Sitecore, not in the app. |
+| AI Vendor | Select Anthropic or OpenAI. The app server must have a key for it (or the BYOK fallback enabled). |
+| API Key (fallback) | Shown only when `ALLOW_SITECORE_KEYS=true` and the server has no key for the vendor. Stored in plain text in Sitecore. |
 | Model Name | Override the default model (e.g. `claude-sonnet-4-6`, `gpt-4o`). |
 
 #### Editorial Style
@@ -346,7 +351,7 @@ After initialization the following structure is created and can be inspected or 
 ## Comments
 
 - The rules engine runs entirely client-side (browser) — no server round-trip needed for deterministic checks, making them instantaneous even on slow connections.
-- The AI analysis route (`/api/content-intelligence/analyze`) runs server-side in Next.js. The AI provider API key is passed from Sitecore to the server route in the request body and is **never exposed to the browser**.
+- The AI analysis route (`/api/content-intelligence/analyze`) runs server-side in Next.js. API keys are read from the server environment and are never sent to the browser. The only exception is the opt-in `ALLOW_SITECORE_KEYS` fallback. The route rejects cross-site requests, rate-limits per client IP, and caps request size.
 - All Sitecore mutations use the XMC authoring GraphQL API (`xmc.authoring.graphql`) rather than the pages API, which means the module works on any content item — not just site pages.
 - The module is fully idempotent: initializing twice, or pushing SCS items on top of GQL-bootstrapped items, does not create duplicates.
 - Template fields use proper Sitecore field types (Checkbox, Integer, Droplink, Droplist, Multi-Line Text, Single-Line Text) with titles, help text, icons, and `__Standard Values` set — the module looks at home in Content Editor alongside native Sitecore modules.

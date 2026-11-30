@@ -97,9 +97,12 @@ export interface AnalyzeRequest {
   pageData: SitecorePageData;
   /** Sitecore-stored configuration — overrides hard-coded defaults when present */
   settings?: ContentIntelligenceSettings;
-  /** API key from Sitecore vendor item — overrides the .env key on the server */
+  /**
+   * Optional fallback key from the Sitecore vendor item. The server ignores it unless
+   * ALLOW_SITECORE_KEYS=true AND no env key exists for the vendor. Env keys always win.
+   */
   apiKey?: string;
-  /** Model name from Sitecore vendor item — overrides the .env model on the server */
+  /** Model name from the Sitecore vendor item — validated server-side against an allow-pattern */
   model?: string;
 }
 

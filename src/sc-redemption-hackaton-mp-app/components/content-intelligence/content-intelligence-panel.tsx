@@ -34,6 +34,7 @@ import type {
 } from "@/lib/content-intelligence/types";
 import {
   DEFAULT_SETTINGS,
+  fetchServerAIConfig,
   fetchSettings,
   fetchVendorConfig,
 } from "@/lib/content-intelligence/settings";
@@ -213,7 +214,7 @@ async function fetchItemFields(
 
     const item = gqlResponse?.data?.item;
     if (!item) {
-      console.warn("[content-intelligence] GQL returned no item. Response:", JSON.stringify(gqlResponse));
+      console.warn("[content-intelligence] GQL returned no item for", itemId);
       return [];
     }
 
@@ -226,11 +227,6 @@ async function fetchItemFields(
     const childFields = collectChildFields(item.children?.nodes ?? []);
     const allFields = [...pageFields, ...childFields];
 
-    console.info(
-      `[content-intelligence] fetched ${pageFields.length} page fields + ${childFields.length} datasource fields. Non-empty:`,
-      allFields.filter(f => !f.name.startsWith("__") && f.value.trim()).map(f => `${f.name}: "${f.value.substring(0, 60)}"`),
-    );
-
     return allFields;
   } catch (err) {
     console.error("[content-intelligence] fetchItemFields error:", err instanceof Error ? err.message : err);
@@ -240,22 +236,32 @@ async function fetchItemFields(
 
 async function fetchAIFindings(
   pageData: SitecorePageData,
-  settings?: ContentIntelligenceSettings,
-  apiKey?: string,
-  model?: string,
-): Promise<Finding[]> {
+  settings: ContentIntelligenceSettings,
+  vendorConfig: VendorConfig | null,
+): Promise<{ findings: Finding[]; error?: string }> {
   try {
-    const payload: AnalyzeRequest = { pageData, settings, apiKey, model };
+    const payload: AnalyzeRequest = {
+      pageData,
+      settings,
+      model: vendorConfig?.model,
+      // Only present when the server allows the Sitecore-key fallback and lacks an env key.
+      ...(vendorConfig?.apiKey ? { apiKey: vendorConfig.apiKey } : {}),
+    };
     const res = await fetch("/api/content-intelligence/analyze", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
     });
-    const json: AnalyzeResponse = await res.json();
-    if (json.error) console.warn("AI analysis warning:", json.error);
-    return json.findings ?? [];
-  } catch {
-    return [];
+    const json = (await res.json().catch(() => ({}))) as Partial<AnalyzeResponse>;
+    if (!res.ok || json.error) {
+      return { findings: [], error: json.error ?? `AI analysis failed (HTTP ${res.status})` };
+    }
+    return { findings: json.findings ?? [] };
+  } catch (err) {
+    return {
+      findings: [],
+      error: `AI analysis request failed: ${err instanceof Error ? err.message : "network error"}`,
+    };
   }
 }
 
@@ -553,6 +559,7 @@ export function ContentIntelligencePanel() {
   const [analyzing, setAnalyzing] = useState(false);
   const [applyingFixId, setApplyingFixId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [aiWarning, setAiWarning] = useState<string | null>(null);
   const [analyzeStep, setAnalyzeStep] = useState("");
   const [activeTab, setActiveTab] = useState<"analysis" | "settings">("analysis");
   const [settings, setSettings] = useState<ContentIntelligenceSettings>(DEFAULT_SETTINGS);
@@ -583,6 +590,7 @@ export function ContentIntelligencePanel() {
           // Clear stale analysis when page changes
           setAnalysis(null);
           setError(null);
+          setAiWarning(null);
         },
       })
       .then((result) => {
@@ -607,10 +615,22 @@ export function ContentIntelligencePanel() {
   // Load settings from Sitecore once the SDK is ready
   useEffect(() => {
     if (!sdkReady || !contextId) return;
-    fetchSettings(client, contextId).then((s) => {
+    let active = true;
+    (async () => {
+      const [s, serverConfig] = await Promise.all([
+        fetchSettings(client, contextId),
+        fetchServerAIConfig(),
+      ]);
+      if (!active) return;
       setSettings(s);
-      fetchVendorConfig(client, contextId, s.aiVendor).then((v) => setVendorConfig(v));
+      const v = await fetchVendorConfig(client, contextId, s.aiVendor, serverConfig);
+      if (active) setVendorConfig(v);
+    })().catch((err) => {
+      console.warn("[content-intelligence] failed to load settings:", err);
     });
+    return () => {
+      active = false;
+    };
   }, [sdkReady, contextId, client]);
 
   const handleSettingsSaved = useCallback(
@@ -630,6 +650,7 @@ export function ContentIntelligencePanel() {
 
     setAnalyzing(true);
     setError(null);
+    setAiWarning(null);
     setAnalysis(null);
 
     try {
@@ -666,12 +687,9 @@ export function ContentIntelligencePanel() {
       let rawAiFindings: Finding[] = [];
       if (settings.enableAIAnalysis) {
         setAnalyzeStep("Running AI analysis…");
-        rawAiFindings = await fetchAIFindings(
-          pageData,
-          settings,
-          vendorConfig?.apiKey,
-          vendorConfig?.model,
-        );
+        const ai = await fetchAIFindings(pageData, settings, vendorConfig);
+        rawAiFindings = ai.findings;
+        if (ai.error) setAiWarning(ai.error);
       }
       const aiFindings = enrichFindingsWithFieldIds(rawAiFindings, fields);
 
@@ -839,6 +857,13 @@ export function ContentIntelligencePanel() {
               <Alert variant="danger">
                 <AlertTitle>Error</AlertTitle>
                 <AlertDescription>{error}</AlertDescription>
+              </Alert>
+            )}
+
+            {aiWarning && !analyzing && (
+              <Alert variant="warning">
+                <AlertTitle>AI analysis unavailable — showing rules-only results</AlertTitle>
+                <AlertDescription>{aiWarning}</AlertDescription>
               </Alert>
             )}
 
