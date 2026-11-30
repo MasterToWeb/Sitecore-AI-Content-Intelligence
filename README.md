@@ -1,223 +1,165 @@
-# Hackathon Submission Entry form
+# AI Content Intelligence for SitecoreAI
 
-## Team name
-The Sitecore Redemption
+[![CI](https://github.com/MasterToWeb/Sitecore-AI-Content-Intelligence/actions/workflows/ci.yml/badge.svg)](https://github.com/MasterToWeb/Sitecore-AI-Content-Intelligence/actions/workflows/ci.yml)
 
-## Category
-Best Marketplace App for AI
+**AI-powered content quality analysis inside Sitecore Pages.** A Sitecore Marketplace app that grades the page you're editing on accessibility, SEO, readability, completeness and governance. It explains every finding against the field that caused it, and writes approved fixes back to Sitecore in one click.
 
-## Description
+<img src="docs/images/analyze2.png" alt="Analysis results: score 75/100, grade B, category breakdown and critical findings" width="420" />
 
-**AI Content Intelligence** is a Sitecore Marketplace extension that brings real-time, AI-powered content quality analysis directly into the Sitecore Pages editing experience — no context-switching, no separate dashboards.
+## Features
 
-### Module Purpose
+- **Lives in the editor:** runs in the Sitecore Pages **Page Context Panel**, next to the page you're editing.
+- **Analyzes the page and its components:** reads the page item plus the datasource items its renderings actually use. Sub-pages are never included.
+- **Two engines:**
+  - a fast, deterministic **rules engine** (title and meta-description length, missing alt text, thin content, passive voice, placeholder text, banned phrases);
+  - **AI review** with Anthropic Claude or OpenAI (tone, reading level, clarity, completeness, language mismatches, governance, Schema.org opportunities).
+- **Scored and graded:** five weighted categories roll up into a 0–100 score and an A–F grade.
+- **One-click Apply Fix, with Undo:**
+  - AI rewrites are saved to the correct field, on the page or its datasource, keeping any HTML structure;
+  - before saving, the app re-reads the field and refuses to save if someone else changed it after the analysis.
+- **Configured in Sitecore:** tone, reading level, a free-text "content vibe", banned phrases, required Schema.org types, SEO thresholds, scoring weights, plus overrides per template and per language.
+- **Secure by default:**
+  - API keys live in the app server's environment, never in the browser;
+  - requests are guarded (same-origin, rate limiting, size cap) and page content is treated as untrusted data in the prompt;
+  - a CSP `frame-ancestors` header limits which sites can embed the app.
+- **Cost-aware:** identical re-analyses are served from a cache, and an "AI off" mode runs the rules engine only.
 
-Content editors spend significant time guessing whether their page content is accessible, SEO-optimised, readable, and complete. Traditional CMS platforms offer no in-context feedback loop. This module closes that gap.
+## How it works
 
-### Problem solved
-
-- Editors don't know if their content meets accessibility (WCAG), SEO, or governance standards until after publish
-- Organisations struggle to enforce content style, banned phrases, and schema markup requirements at authoring time
-- AI-assisted content improvement tools typically live outside the CMS, requiring copy-paste workflows
-
-### How this module solves it
-
-The extension embeds inside Sitecore Pages as a sidebar panel. When an editor opens a page, they click **Analyze** to trigger a two-stage pipeline:
-
-1. **Rules engine** — deterministic checks run instantly against the live field values: title/meta length, word count, passive voice percentage, banned phrases, required Schema.org types, placeholder text detection, and WCAG contrast/alt-text heuristics.
-
-2. **AI semantic analysis** — the page fields are sent to an AI provider (Anthropic Claude or OpenAI GPT) for deeper review: tone alignment, readability grade, completeness, governance, and SEO quality — all guided by per-site configuration stored in Sitecore itself.
-
-Findings are grouped by category (Accessibility, SEO, Readability, Completeness, Governance), colour-coded by severity (Critical / Warning / Suggestion), and include a one-click **Apply Fix** button that writes the AI-suggested replacement value directly back to the Sitecore field without leaving the editor.
-
-All configuration — thresholds, weights, banned phrases, content vibe, vendor API keys — lives in Sitecore content items and is editable via the **Settings** tab inside the extension.
-
-_See full documentation in this file._
-
-## Video link
-
-[Video link](https://drive.google.com/drive/folders/1z95xYTwvMlOq2RX8U0FUlmgVG7GEI9JS?usp=sharing)
-
-## Pre-requisites and Dependencies
-
-- **Sitecore XM Cloud** — the extension uses the Sitecore Marketplace SDK and XMC authoring GraphQL API
-- **Sitecore Marketplace** — the app is registered as a Marketplace extension point
-- **Node.js 20+** and **npm** — to build and run the Next.js application
-- **Sitecore CLI 5.x+** — required only for the optional SCS deployment path (`dotnet sitecore ser push`)
-- **An AI provider API key** — either:
-  - [Anthropic](https://console.anthropic.com/) (Claude Sonnet recommended), or
-  - [OpenAI](https://platform.openai.com/) (GPT-4o recommended)
-
-## Installation instructions
-
-There are two independent parts to install: the **Marketplace App** (Next.js) and OPTIONALLY the **Sitecore content items** (templates + configuration).
-
----
-
-### Part 1 — Deploy the Marketplace App
-
-#### 1.1 — Clone the repository
-
-```bash
-git clone https://github.com/<your-org>/2026-The-Sitecore-Redemption.git
-cd 2026-The-Sitecore-Redemption/src/sc-redemption-hackaton-mp-app
+```
+Sitecore Pages ──► Marketplace app (Next.js, iframe)
+                     │
+                     ├─ Authoring GraphQL ──► page item + rendering datasources
+                     ├─ Rules engine (browser)
+                     ├─ /api/content-intelligence/analyze (server) ──► Anthropic / OpenAI
+                     │     structured output · caching · request guards
+                     └─ Apply Fix / Undo ──► xmc.pages.saveFields (after a conflict check)
 ```
 
-#### 1.2 — Install dependencies
+Findings from both engines are merged. When both flag the same field for the same category, the duplicate is dropped. The merged findings are then scored per category: each critical finding subtracts 25 points, each warning 15, and each suggestion 5. The category scores are weighted into the overall score.
+
+## Requirements
+
+- **SitecoreAI (XM Cloud)** with access to **App Studio** in the Sitecore Cloud Portal
+- **Node.js 20+** to build and host the app (any Next.js host; Vercel works out of the box)
+- An **Anthropic** or **OpenAI** API key
+- *Optional:* **Sitecore CLI 5.x+**, only if you deploy the module items with serialization (see [Option B](#option-b--sitecore-cli-scs))
+
+## Installation
+
+There are three steps: deploy the app, register it in App Studio, then create the module's Sitecore items.
+
+### 1. Deploy the app
 
 ```bash
+git clone https://github.com/MasterToWeb/Sitecore-AI-Content-Intelligence.git
+cd Sitecore-AI-Content-Intelligence/src/sc-ai-content-intelligence-app
 npm install
-```
-
-#### 1.3 — Configure environment variables
-
-Copy the example file and fill in your values:
-
-```bash
-cp .env.local.example .env.local
-```
-
-Open `.env.local` and set the following (API keys can alternatively be stored in Sitecore — see Part 2):
-
-```env
-# Optional: used as fallback if no API key is stored in Sitecore
-ANTHROPIC_API_KEY=sk-ant-...
-OPENAI_API_KEY=sk-...
-
-# Optional: force a specific provider (anthropic | openai). Auto-detected when omitted.
-AI_PROVIDER=anthropic
-```
-
-#### 1.4 — Build and start
-
-For local development: (this precompiles everything)
-
-```bash
-npm run preview
-```
-
-you can also do:
-```bash
-npm run dev
-```
-
-For production:
-
-```bash
+cp .env.local.example .env.local   # add at least one provider key
 npm run build
-npm start
+npm start                          # http://localhost:3000
 ```
 
-The app listens on `http://localhost:3000` by default. It must be accessible from the Sitecore Marketplace parent window (use localhost or a tunnel such as ngrok for local development).
+On a hosting platform, set the [environment variables](#environment-variables) in its secret store instead of `.env.local`. The app must be reachable over HTTPS from Sitecore. For local development, run `npm run dev` and use a tunnel such as ngrok.
 
-#### 1.5 — Register in Sitecore Marketplace
+### 2. Register the app in App Studio
 
-1. In Sitecore Cloud Portal, navigate to **App Studio** → **Create App** 
-2. Enter **AI Content Intelligence** for the name and select **custom**
-3. Set the extension URL to the deployed app URL (e.g. `https://localhost:3000`)
-4. Configure the extension to appear in the **Page Context Panel**
-5. for the route, enter **/content-intelligence**
-6. An App Icon is provided in the repo under docs
-<img src="docs/images/app_icon.png" alt="App Icon />
-6. Save and activate the marketplace app.
-7. Add the application to your environment.
+1. In the Sitecore Cloud Portal, open **App Studio** → **Create app**, name it **AI Content Intelligence**, and choose **Custom**.
+2. Under **Extension points**, enable **Page context panel** and set the route to **`/content-intelligence`**.
+3. Under **API access**, select **SitecoreAI APIs**. The app uses the Authoring GraphQL API.
+4. Set the **Deployment URL** to your deployed app.
+5. Upload the app logo ([`docs/images/app_icon.png`](docs/images/app_icon.png)), then save, activate, and install the app in your environment.
 
+<img src="docs/images/createapp1.png" alt="App Studio with the Create app button" width="600" />
 
-<img src="docs/images/createapp1.png" alt="Registering the extension in Sitecore Marketplace" />
+<img src="docs/images/createapp2.png" alt="App configuration: Page context panel at /content-intelligence, API access, deployment URL and logo" width="600" />
 
-<img src="docs/images/createapp.png" alt="Registering the extension in Sitecore Marketplace" />
+### 3. Create the module items
 
-<img src="docs/images/createapp2.png" alt="Registering the extension in Sitecore Marketplace" />
+The module stores its configuration under `/sitecore/system/modules/AI Content Intelligence`. Pick **one** of these options per environment.
 
----
+#### Option A — Initialize from the app (recommended)
 
-### Part 2 — Initialize Sitecore content items
+1. Open any page in Sitecore Pages and open **AI Content Intelligence** in the Page Context Panel.
+2. On the **Settings** tab, click **Initialize Settings**.
 
-The module requires templates and configuration items under `/sitecore/system/modules/AI Content Intelligence`. There are two ways to create them:
+<img src="docs/images/extensions4.png" alt="Setup required banner with the Initialize Settings button" width="420" />
 
-#### Option A — Auto-initialize from the app (recommended for first-time setup)
+The app creates the templates (with field types, help text, icons and standard values), the Global Settings item, the vendor items, and the dropdown option items. Initialization is **resumable**: if a run is interrupted, click it again and it creates only what's missing, keeping any values that were already changed.
 
-1. Open a page in Sitecore Pages
-2. Click the **AI Content Intelligence** extension in the sidebar
-3. If the module has not been set up, a banner will appear — click **Initialize Settings**
-
-<img src="docs/images/extensions1.png" alt="Initialization banner in the Settings tab" />
-
-<img src="docs/images/extensions2.png" alt="Initialization banner in the Settings tab" />
-
-<img src="docs/images/extensions3.png" alt="Initialization banner in the Settings tab" />
-
-<img src="docs/images/extensions4.png" alt="Initialization banner in the Settings tab" />
-
-The app will automatically create:
-- Custom templates (`AI CI Global Settings`, `AI CI Vendor`, `AI CI Config Option`)
-- Module root folder at `/sitecore/system/modules/AI Content Intelligence`
-- Global Settings item with sensible defaults
-- Vendor items for Anthropic and OpenAI
-- Config option items for tone, reading level, and accessibility threshold dropdowns
-
-#### Option B — Sitecore CLI (SCS serialization push)
-
-If you prefer to deploy items through source control:
+#### Option B — Sitecore CLI (SCS)
 
 ```bash
-# From the repository root (where sitecore.json lives)
+# from the repository root (where sitecore.json lives)
 dotnet sitecore login
 dotnet sitecore ser push --include "AI Content Intelligence"
 ```
 
-The module definition is at `src/content-intelligence/sitecore/content-intelligence.module.json` and covers:
-- `/sitecore/templates/modules/AI Content Intelligence/**`
-- `/sitecore/system/modules/AI Content Intelligence/**`
+The module definition is [`src/content-intelligence/sitecore/content-intelligence.module.json`](src/content-intelligence/sitecore/content-intelligence.module.json). Templates are fully synced on every push. Configuration items are created only if they're missing (`CreateOnly`), so authors' settings are never overwritten.
 
-> **Note:** Both approaches are idempotent — running either again will not duplicate items.
+> **Don't mix the two options.** SCS items have fixed IDs, while Initialize Settings creates new ones. Pushing SCS items into an environment that was initialized from the app puts a second item at the same path. To switch an environment to SCS, delete both module folders first.
 
----
+## Configuration
 
-### Configuration
+### Environment variables
 
-After initialization, open the **Settings** tab in the extension to complete configuration.
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `ANTHROPIC_API_KEY` / `OPENAI_API_KEY` | — | Provider keys. At least one is required unless `ALLOW_SITECORE_KEYS=true`. |
+| `AI_PROVIDER` | auto | `anthropic` or `openai`. Used when no vendor is selected in Settings. |
+| `ANTHROPIC_MODEL` / `OPENAI_MODEL` | `claude-sonnet-5-5` / `gpt-4o` | Default model when none is set in Settings. |
+| `ALLOW_SITECORE_KEYS` | `false` | Opt-in "bring your own key" fallback. Allows a key stored on the Sitecore vendor item, for vendors with no server key. That key is stored in plain text and readable by authors. |
+| `RATE_LIMIT_PER_MINUTE` | `20` | Maximum `/analyze` requests per client IP per minute, counted per server instance. `0` disables the limit. |
+| `ANALYSIS_CACHE_TTL_SECONDS` | `600` | How long (in seconds) an AI result is reused for identical content, settings and model. `0` disables the cache. |
+| `FRAME_ANCESTORS` | `'self' https://*.sitecorecloud.io` | Sites allowed to embed the app (the CSP `frame-ancestors` value). **Read at build time.** |
 
-#### Configure your AI vendor
+The server validates this configuration at startup and logs problems as `config.invalid` or `config.warning`.
 
-1. Select **Anthropic (Claude)** or **OpenAI (GPT)** from the AI Vendor dropdown
-2. Enter your **API Key** and the desired **Model Name** (e.g. `claude-sonnet-4-6` or `gpt-4o`)
-3. Click **Save Settings**
-4. **JUDGING NOTE:  If you do not have a valid API key to utilize the credits, please reach out to me on slack or email and I can provide them**
+### Settings tab
 
-<img src="docs/images/settings1.png" alt="Vendor API key configuration in the Settings panel" />
+All other configuration lives on the Sitecore **Global Settings** item and can be edited from the **Settings** tab. Changes apply to the next analysis.
 
-The API key is stored directly in the Sitecore vendor item — it is not stored in the app or any external secret store. Restrict read access to the vendor items in Sitecore's security editor as appropriate for your environment.
+<img src="docs/images/settings2.png" alt="The Settings tab: tone, reading level, content vibe, banned phrases, SEO thresholds and weights" width="420" />
 
----
+| Setting | Default | Description |
+|---------|---------|-------------|
+| Enable AI Analysis | on | When off, only the rules engine runs (no AI cost). |
+| AI Vendor / Model Name | — | Anthropic or OpenAI, and optionally a specific model (blank uses the default). |
+| Preferred Tone | Formal | Formal, Conversational or Technical: the register AI rewrites aim for. |
+| Reading Level | College | Elementary, High School, College or Expert (target Flesch-Kincaid grade). |
+| Content Vibe | — | Free-text site personality that all suggestions follow. |
+| Banned Phrases | — | One per line. Matches are flagged as governance warnings. |
+| Required Schema Types | — | One Schema.org type per line. The AI suggests missing structured data. |
+| Meta Description Min / Max | 70 / 165 | Character range for the meta description (plain text, HTML stripped). |
+| Title Min / Max | 10 / 70 | Character range for the page title. |
+| Min Body Words | 100 | Minimum body word count, combined across the page and its components. |
+| Passive Voice Threshold | 40% | Maximum share of passive-voice sentences. |
+| Accessibility Threshold | AA | WCAG 2.2 AA or AAA. |
+| Category weights | 30 / 25 / 20 / 15 / 10 | Accessibility / SEO / Readability / Completeness / Governance. They must total 100. |
 
-## Usage instructions
+### Per-template and per-language overrides
 
-### Opening the extension
+Two JSON fields on the Global Settings item (edited in Content Editor) override thresholds for specific templates and languages:
 
-Open any page in **Sitecore Pages**. The AI Content Intelligence panel appears in the right-hand sidebar. Switch between the **Analysis** and **Settings** tabs using the tab bar at the top.
+```jsonc
+// SEO Expectations by Page Type (keys are template names)
+{ "Article Page": { "titleMin": 20, "titleMax": 65, "metaDescMax": 160 } }
 
-<img src="docs/images/tabs1.png" alt="The AI Content Intelligence sidebar panel in Sitecore Pages" />
+// Localization Rules (keys are language codes)
+{ "fr-FR": { "bodyMinWords": 80, "bannedPhrases": ["cliquez ici"] } }
+```
 
----
+Only numeric thresholds can be overridden. Per-language banned phrases are added to the global list rather than replacing it.
 
-### Running an analysis
+## Using the app
 
-1. With a page open in Sitecore Pages, click the **Analyze** button in the Analysis tab
-2. The extension first fetches all field values from the active page and its datasource items via the Sitecore XMC GraphQL API
-3. The **rules engine** runs synchronously, producing instant deterministic findings
-4. The **AI analysis** sends the page content to your configured AI provider and returns semantic findings
-5. Results appear grouped by category with an overall score and grade
+1. Open a page in **Sitecore Pages** and open **AI Content Intelligence** in the Page Context Panel.
+2. Click **Analyze Page**.
+3. Review the results: an overall score and grade, a breakdown by category, and findings grouped by severity (Critical, Warning, Suggestion). Each finding names its field, including component fields such as `[Hero Banner] Title`.
+4. Expand a finding to see the current value, the evidence, the relevant standard, why it matters, and the suggested fix. When an AI rewrite is available, choose **Copy** or **Apply Fix**.
+5. An applied fix is marked **Fixed** and can be reverted with **Undo**. Run **Re-analyze** to refresh the score.
 
-<img src="docs/images/analyze1.png" alt="Analysis results with score and findings" />
-
-<img src="docs/images/analyze2.png" alt="Analysis results with score and findings" />
-
----
-
-### Reading the score
-
-The overall score (0–100) is a weighted average across five categories. The grade bands are:
+<img src="docs/images/analyze3.png" alt="An expanded finding with an AI suggested rewrite and the Apply Fix button" width="420" />
 
 | Grade | Score |
 |-------|-------|
@@ -227,126 +169,65 @@ The overall score (0–100) is a weighted average across five categories. The gr
 | D | 40–59 |
 | F | 0–39 |
 
-Each category bar shows the category score and its configured weight. Category weights are configurable in the Settings tab and must sum to 100.
+The results footer shows which provider and model produced the AI findings, and marks results served from the cache. If the AI call fails, the panel says so and shows rules-only results.
 
+## Security and privacy
 
----
+- **Keys:** provider keys are read from the server environment and never reach the browser. The Sitecore-stored key fallback is opt-in (`ALLOW_SITECORE_KEYS`) and clearly labeled in the UI.
+- **Requests:** `/api/content-intelligence/analyze` rejects cross-site requests, rate-limits per client IP, and caps request bodies at 200 KB. Model names coming from Sitecore are validated before use.
+- **What is sent to the AI provider:** the text values of the page's fields and its components' fields, plus the editorial settings. System fields, layout XML, and image and link fields are excluded. Page content is wrapped in delimiters, and the model is told to treat it as data, not instructions.
+- **Logs:** structured JSON with metadata only (vendor, model, token counts, timing). Page content and keys are never logged.
+- **Embedding:** `Content-Security-Policy: frame-ancestors` restricts which sites can embed the app, and standard hardening headers are set.
 
-### Reviewing findings
+> The same-origin check and the rate limit reduce abuse but are not user authentication. For stricter deployments, put the app behind your platform's access controls or a shared rate limiter.
 
-Each finding card shows:
+## Troubleshooting
 
-- **Severity badge** — Critical (red), Warning (amber), or Suggestion (blue)
-- **Category** — Accessibility, SEO, Readability, Completeness, or Governance
-- **Source** — Rules engine or AI
-- **Evidence** — the specific field text that triggered the finding
-- **Suggested fix** — a plain-language description of what to change
-- **Apply Fix button** — available when the AI has produced a ready-to-use replacement value
+| Symptom | Fix |
+|---------|-----|
+| The panel is blank, or the browser reports a refused frame | Your Sitecore host isn't in `FRAME_ANCESTORS`. Set it and **rebuild**, because the value is read at build time. |
+| "Unable to connect to Sitecore" | The app was opened outside Sitecore, or the extension point or route is wrong. The route must be `/content-intelligence`. |
+| "AI analysis unavailable — showing rules-only results" | Check the message shown. Usually there's no server key for the selected vendor, the key was rejected, or the model name is invalid. Check the logs for `config.invalid` or `analyze.provider_error`. |
+| "This field was changed after the analysis ran" | Someone edited the field after the analysis. Re-analyze, then apply the fix again. |
+| "Configuration error" on the Settings tab | The message shown with it gives the Sitecore error, usually a permissions problem. |
+| Model stays on an old version after an upgrade | A **Model Name** saved in Settings takes priority over the default. Clear it to use the default. |
 
-
-Findings are sorted by severity (Critical first) within each category.
-
----
-
-### Applying a fix
-
-When a finding has an **Apply Fix** button:
-
-1. Click the button — the suggested replacement text is shown in a preview
-2. Confirm to write the value directly to the Sitecore field via the authoring API
-3. The finding card is marked as applied and the button is disabled
-
-<img src="docs/images/analyze3.png" alt="Analysis results with score and findings" />
-
-> Re-analyze the page after applying fixes to see an updated score.
-
----
-
-### Configuring settings
-
-The **Settings** tab exposes all module configuration. Changes take effect on the next analysis run.
-
-#### AI Configuration
-
-| Setting | Description |
-|---------|-------------|
-| Enable AI Analysis | Toggle AI semantic analysis on/off. Rules-engine checks always run. |
-| AI Vendor | Select Anthropic or OpenAI. The vendor item must have a valid API key. |
-| API Key | Vendor API key — stored in Sitecore, not in the app. |
-| Model Name | Override the default model (e.g. `claude-sonnet-4-6`, `gpt-4o`). |
-
-#### Editorial Style
-
-| Setting | Description |
-|---------|-------------|
-| Preferred Tone | Formal / Conversational / Technical — guides AI suggestions |
-| Reading Level | Elementary / High School / College / Expert — target Flesch-Kincaid grade |
-| Content Vibe | Free-text instruction for site personality (e.g. "Catered for a Gen-Z demographic interested in fashion and sustainability") |
-| Banned Phrases | One phrase per line — AI flags these as governance findings |
-| Required Schema Types | One Schema.org type per line — AI suggests adding missing structured data |
-
-#### SEO Thresholds
-
-| Setting | Default | Description |
-|---------|---------|-------------|
-| Meta Description Min | 70 | Minimum characters for meta description |
-| Meta Description Max | 165 | Maximum characters for meta description |
-| Title Min | 10 | Minimum characters for page title |
-| Title Max | 70 | Maximum characters for page title |
-| Min Body Words | 100 | Minimum word count for body copy |
-
-#### Category Weights
-
-Weights determine each category's contribution to the overall score. They must sum to exactly 100. The Save button is disabled until the sum is correct.
-
-| Category | Default Weight |
-|----------|---------------|
-| Accessibility | 30 |
-| SEO | 25 |
-| Readability | 20 |
-| Completeness | 15 |
-| Governance | 10 |
-
-#### Advanced
-
-| Setting | Description |
-|---------|-------------|
-| Accessibility Threshold | WCAG 2.2 AA (standard) or AAA (enhanced) |
-| Passive Voice Threshold | Maximum % of passive-voice sentences before a readability warning |
-
-<img src="docs/images/settings2.png" alt="Analysis results with score and findings" />
-
----
-
-### Content items in Sitecore
-
-After initialization the following structure is created and can be inspected or edited in Content Editor:
+## Module items
 
 ```
 /sitecore/system/modules/AI Content Intelligence/
-  Global Settings          ← All configurable thresholds and weights
+  Global Settings          ← thresholds, weights, tone, banned phrases, overrides
   Vendors/
-    Anthropic              ← VendorName, APIKey, ModelName
-    OpenAI                 ← VendorName, APIKey, ModelName
+    Anthropic              ← VendorName, ModelName (APIKey only used with ALLOW_SITECORE_KEYS)
+    OpenAI
   Config/
     Tones/                 ← formal | conversational | technical
     Reading Levels/        ← elementary | high-school | college | expert
     Accessibility Levels/  ← AA | AAA
 
 /sitecore/templates/modules/AI Content Intelligence/
-  AI CI Global Settings    ← Template with all settings fields
-  AI CI Vendor             ← Template for vendor items
-  AI CI Config Option      ← Template for dropdown option items
+  AI CI Global Settings · AI CI Vendor · AI CI Config Option
 ```
 
-<img src="docs/images/contenttree.png" alt="The module content items in Sitecore Content Editor" />
+<img src="docs/images/contenttree.png" alt="The module items in Content Editor" width="300" />
 
----
+## Development
 
-## Comments
+```bash
+cd src/sc-ai-content-intelligence-app
+npm run dev            # dev server
+npm test               # Vitest unit tests
+npm run typecheck      # strict TypeScript
+npm run lint           # ESLint
+npm run format:check   # Prettier
+```
 
-- The rules engine runs entirely client-side (browser) — no server round-trip needed for deterministic checks, making them instantaneous even on slow connections.
-- The AI analysis route (`/api/content-intelligence/analyze`) runs server-side in Next.js. The AI provider API key is passed from Sitecore to the server route in the request body and is **never exposed to the browser**.
-- All Sitecore mutations use the XMC authoring GraphQL API (`xmc.authoring.graphql`) rather than the pages API, which means the module works on any content item — not just site pages.
-- The module is fully idempotent: initializing twice, or pushing SCS items on top of GQL-bootstrapped items, does not create duplicates.
-- Template fields use proper Sitecore field types (Checkbox, Integer, Droplink, Droplist, Multi-Line Text, Single-Line Text) with titles, help text, icons, and `__Standard Values` set — the module looks at home in Content Editor alongside native Sitecore modules.
+| Path | Contents |
+|------|----------|
+| [`src/sc-ai-content-intelligence-app/`](src/sc-ai-content-intelligence-app/) | The Marketplace app (Next.js 16, React 19, Tailwind v4, shadcn/ui). See its [CLAUDE.md](src/sc-ai-content-intelligence-app/CLAUDE.md) for architecture and conventions. |
+| [`src/content-intelligence/`](src/content-intelligence/) | The SCS module with the serialized templates and configuration items. |
+| [`.github/workflows/ci.yml`](.github/workflows/ci.yml) | CI that runs typecheck, lint, format check, tests and build on every PR. |
+
+## History
+
+AI Content Intelligence began as an entry in the **Sitecore Hackathon 2026** (category *Best Marketplace App for AI*). It has since been hardened into a production-ready Marketplace module. A [demo video](https://drive.google.com/drive/folders/1z95xYTwvMlOq2RX8U0FUlmgVG7GEI9JS?usp=sharing) from the hackathon shows an earlier version of the UI.

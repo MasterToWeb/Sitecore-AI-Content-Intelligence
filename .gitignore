@@ -50,3 +50,6 @@ _ReSharper*/
 .vs/
 #Nuget packages folder
 packages/
+# Local docs (blog drafts etc.). docs/images stays tracked because the README uses it.
+/docs/*
+!/docs/images/

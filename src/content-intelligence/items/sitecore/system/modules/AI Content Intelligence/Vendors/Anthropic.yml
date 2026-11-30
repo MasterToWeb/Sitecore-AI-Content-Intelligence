@@ -9,7 +9,7 @@ SharedFields:
   Value: anthropic
 - ID: "{A1C10001-A1C1-A1C1-A1C1-A1C100000034}"
   Hint: ModelName
-  Value: claude-sonnet-4-6
+  Value: claude-sonnet-5-5
 Languages:
 - Language: en
   Fields:
