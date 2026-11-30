@@ -153,14 +153,14 @@ describe("enrichFindingsWithFieldIds", () => {
 
   it("links AI findings to datasource fields", () => {
     const [f] = enrichFindingsWithFieldIds([{ ...base, fieldName: "[hero] title" }], [ds("Hero", "Title", "old")]);
-    expect(f.fieldId).toBe("id-Hero-Title");
-    expect(f.sourceItemId).toBe("ds-Hero");
-    expect(f.currentValue).toBe("old");
+    expect(f?.fieldId).toBe("id-Hero-Title");
+    expect(f?.sourceItemId).toBe("ds-Hero");
+    expect(f?.currentValue).toBe("old");
   });
 
   it("drops applyValue when the AI names a field that does not exist", () => {
     const [f] = enrichFindingsWithFieldIds([{ ...base, fieldName: "Invented" }], [pf("Title", "x")]);
-    expect(f.applyValue).toBeUndefined();
+    expect(f?.applyValue).toBeUndefined();
   });
 });
 

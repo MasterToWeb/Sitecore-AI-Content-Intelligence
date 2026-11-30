@@ -1,10 +1,4 @@
-# Hackathon Submission Entry form
-
-## Team name
-The Sitecore Redemption
-
-## Category
-Best Marketplace App for AI
+# Sitecore AI Content Intelligence
 
 ## Description
 
@@ -176,7 +170,9 @@ The module definition is at `src/content-intelligence/sitecore/content-intellige
 - `/sitecore/templates/modules/AI Content Intelligence/**`
 - `/sitecore/system/modules/AI Content Intelligence/**`
 
-> **Note:** Both approaches are idempotent — running either again will not duplicate items.
+The push creates the templates, and creates the module's configuration items only if they're missing. Settings that authors have changed are never overwritten. The templates themselves are fully synced on every push.
+
+> **Pick one approach per environment.** Each approach is safe to re-run on its own. If an interrupted **Initialize Settings** run is retried, it fills in only what is missing. But don't mix the two: SCS items have fixed IDs, while Initialize Settings creates new ones, so pushing SCS items into an environment that was initialized from the app puts a second item at the same path. To switch an environment to SCS, delete the two module folders first.
 
 ---
 
@@ -353,5 +349,5 @@ After initialization the following structure is created and can be inspected or 
 - The rules engine runs entirely client-side (browser) — no server round-trip needed for deterministic checks, making them instantaneous even on slow connections.
 - The AI analysis route (`/api/content-intelligence/analyze`) runs server-side in Next.js. API keys are read from the server environment and are never sent to the browser. The only exception is the opt-in `ALLOW_SITECORE_KEYS` fallback. The route rejects cross-site requests, rate-limits per client IP, and caps request size.
 - All Sitecore mutations use the XMC authoring GraphQL API (`xmc.authoring.graphql`) rather than the pages API, which means the module works on any content item — not just site pages.
-- The module is fully idempotent: initializing twice, or pushing SCS items on top of GQL-bootstrapped items, does not create duplicates.
+- Initialization is resumable: running **Initialize Settings** again creates only the templates, fields, standard values and items that are missing, and keeps any values authors have changed. Use either Initialize Settings or the SCS push in a given environment, not both (see Part 2).
 - Template fields use proper Sitecore field types (Checkbox, Integer, Droplink, Droplist, Multi-Line Text, Single-Line Text) with titles, help text, icons, and `__Standard Values` set — the module looks at home in Content Editor alongside native Sitecore modules.

@@ -1,21 +1,13 @@
-# Next.js template
+# AI Content Intelligence: Marketplace App
 
-This is a Next.js template with shadcn/ui.
-
-## Adding components
-
-To add components to your app, run the following command:
+The Next.js Marketplace app for the AI Content Intelligence module. It runs inside the Sitecore Pages Page Context Panel at the `/content-intelligence` route.
 
 ```bash
-npx shadcn@latest add button
+cp .env.local.example .env.local   # add ANTHROPIC_API_KEY and/or OPENAI_API_KEY
+npm install
+npm run dev                        # or: npm run build && npm start
+npm test                           # unit tests
 ```
 
-This will place the ui components in the `components` directory.
-
-## Using components
-
-To use the components in your app, import them as follows:
-
-```tsx
-import { Button } from "@/components/ui/button";
-```
+- **Install and register the app, and initialize the Sitecore items:** see the [repository README](../../README.md).
+- **Architecture and conventions:** see [CLAUDE.md](CLAUDE.md).

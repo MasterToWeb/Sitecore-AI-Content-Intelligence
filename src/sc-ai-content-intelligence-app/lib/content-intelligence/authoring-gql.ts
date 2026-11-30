@@ -55,3 +55,115 @@ export async function authoringGql<T>(
   }
   return envelope.data;
 }
+
+// ─── Item helpers ─────────────────────────────────────────────────────────────
+
+export type FieldValue = { name: string; value: string };
+
+/**
+ * Builds a `fields: [...]` input block where each value is a numbered variable
+ * ($f0, $f1, …) so arbitrary content never needs escaping. Field names are inlined
+ * as JSON string literals; callers only pass known field names.
+ */
+function fieldsInput(fields: FieldValue[]): {
+  decls: string;
+  block: string;
+  variables: Record<string, string>;
+} {
+  const variables: Record<string, string> = {};
+  fields.forEach((f, i) => {
+    variables[`f${i}`] = f.value;
+  });
+  return {
+    decls: fields.map((_, i) => `, $f${i}: String!`).join(""),
+    block: fields.length
+      ? `fields: [${fields.map((f, i) => `{ name: ${JSON.stringify(f.name)}, value: $f${i} }`).join(", ")}]`
+      : "",
+    variables,
+  };
+}
+
+/** Creates an item and returns its ID. Throws if Sitecore does not return one. */
+export async function createItem(
+  client: MarketplaceClient,
+  contextId: string,
+  input: { name: string; templateId: string; parentId: string; language: string; fields?: FieldValue[] },
+): Promise<string> {
+  const f = fieldsInput(input.fields ?? []);
+  const query = `
+    mutation CreateItem($name: String!, $templateId: ID!, $parent: ID!, $language: String!${f.decls}) {
+      createItem(input: { name: $name, templateId: $templateId, parent: $parent, language: $language ${f.block} }) {
+        item { itemId }
+      }
+    }`;
+  const data = await authoringGql<{ createItem?: { item?: { itemId?: string } } }>(
+    client,
+    contextId,
+    query,
+    {
+      name: input.name,
+      templateId: input.templateId,
+      parent: input.parentId,
+      language: input.language,
+      ...f.variables,
+    },
+  );
+  const id = data.createItem?.item?.itemId;
+  if (!id) throw new AuthoringGqlError(`Sitecore did not return an ID for new item "${input.name}".`);
+  return id;
+}
+
+/** Updates field values on an existing item. Throws on failure. */
+export async function updateItemFields(
+  client: MarketplaceClient,
+  contextId: string,
+  itemId: string,
+  language: string,
+  fields: FieldValue[],
+): Promise<void> {
+  if (fields.length === 0) return;
+  const f = fieldsInput(fields);
+  const query = `
+    mutation UpdateItem($itemId: ID!, $language: String!${f.decls}) {
+      updateItem(input: { itemId: $itemId, language: $language ${f.block} }) {
+        item { itemId }
+      }
+    }`;
+  const data = await authoringGql<{ updateItem?: { item?: { itemId?: string } } }>(
+    client,
+    contextId,
+    query,
+    { itemId, language, ...f.variables },
+  );
+  if (!data.updateItem?.item?.itemId) {
+    throw new AuthoringGqlError("Sitecore did not confirm the item update.");
+  }
+}
+
+const ITEM_BY_PATH_QUERY = `
+  query ItemByPath($path: String!, $language: String!) {
+    item(where: { path: $path, language: $language }) {
+      itemId
+      children { nodes { itemId name } }
+    }
+  }
+`;
+
+/** Looks up an item by path. Returns null when it does not exist. */
+export async function getItemByPath(
+  client: MarketplaceClient,
+  contextId: string,
+  path: string,
+  language: string,
+): Promise<{ itemId: string; children: Array<{ itemId: string; name: string }> } | null> {
+  const data = await authoringGql<{
+    item?: { itemId?: string; children?: { nodes?: Array<{ itemId?: string; name?: string }> } } | null;
+  }>(client, contextId, ITEM_BY_PATH_QUERY, { path, language });
+  if (!data.item?.itemId) return null;
+  return {
+    itemId: data.item.itemId,
+    children: (data.item.children?.nodes ?? [])
+      .filter((c): c is { itemId: string; name: string } => !!c.itemId && !!c.name)
+      .map((c) => ({ itemId: c.itemId, name: c.name })),
+  };
+}

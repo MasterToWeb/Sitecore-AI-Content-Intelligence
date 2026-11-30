@@ -1,116 +1,62 @@
-# Sitecore Marketplace App - AI Development Guide
+# AI Content Intelligence: Developer Guide
 
-## Project Overview
+A Sitecore XM Cloud **Marketplace app** (Next.js 16, React 19, Tailwind v4, shadcn/ui) that runs in the Sitecore Pages **Page Context Panel**. It analyses the current page with a deterministic rules engine plus an AI provider (Anthropic or OpenAI), and writes accepted fixes back to Sitecore.
 
-This is a **Sitecore Marketplace extension application** built with Next.js 16 and the Sitecore Marketplace SDK. The app runs embedded inside the Sitecore Marketplace parent window via iframe and communicates using the `@sitecore-marketplace-sdk/client` SDK with `window.parent` messaging.
+The app only works inside the Sitecore iframe. Opened directly, `MarketplaceProvider` shows a "Unable to connect to Sitecore" screen.
 
-**Critical:** This app MUST be loaded within a Sitecore Marketplace context (not standalone) - the MarketplaceProvider will show error messages if loaded outside the parent window.
+## Commands
+
+```bash
+npm run dev        # dev server (Turbopack)
+npm run build      # production build
+npm test           # Vitest unit tests
+npm run typecheck  # tsc --noEmit (strict + noUncheckedIndexedAccess)
+npm run lint       # ESLint
+npm run format     # Prettier
+```
+
+Run `typecheck`, `lint` and `test` before committing.
 
 ## Architecture
 
-### SDK-Based Architecture
-- **ClientSDK initialization** happens in `MarketplaceProvider` (components/providers/marketplace.tsx)
-- SDK connects to `window.parent` with modules like `XMC` for Sitecore XM Cloud integration
-- Two custom hooks expose SDK functionality throughout the app:
-  - `useMarketplaceClient()` - access to ClientSDK instance for API queries
-  - `useAppContext()` - provides ApplicationContext including user info and resourceAccess
-
-### Provider Hierarchy
 ```
-RootLayout (app/layout.tsx)
-  └─ MarketplaceProvider (wraps entire app)
-       └─ ClientSDKContext + AppContextContext
+app/content-intelligence/page.tsx          ← the extension route (app/page.tsx redirects here)
+  └─ ContentIntelligencePanel              components/content-intelligence/content-intelligence-panel.tsx
+       ├─ useContentAnalysis()             hooks/use-content-analysis.ts  (pipeline + Apply Fix)
+       │    └─ usePagesContext()           hooks/use-pages-context.ts     (pages.context subscription)
+       ├─ AnalysisResults / states         components/content-intelligence/analysis-*.tsx
+       └─ SettingsPanel                    components/content-intelligence/settings-panel.tsx
+
+app/api/content-intelligence/analyze       ← POST: AI analysis (server only)
+app/api/content-intelligence/config        ← GET: non-secret server capabilities
 ```
 
-All page components are "use client" - this is a client-side app with no server-side rendering.
+### Analysis pipeline (`useContentAnalysis.runAnalysis`)
+1. **Fetch fields:** `fetchPageFields` (`lib/content-intelligence/page-fields.ts`) loads the page item plus the **datasource items its renderings use**. It parses `presentationDetails` / `__Final Renderings` and never walks child pages. Datasource fields are named `[Component Label] FieldName` and carry `baseName` + `sourceItemId`.
+2. **Rules engine:** `runRulesEngine` (`lib/content-intelligence/analyzer.ts`) is pure and unit-tested. `effectiveSettings` applies the per-template (`SEOExpectationsByPageType`) and per-language (`LocalizationRules`) overrides.
+3. **AI:** `fetchAIFindings` → `/api/content-intelligence/analyze`. The server uses **structured outputs** (zod schema in `lib/content-intelligence/finding-schema.ts`). Prompt building and output sanitising live in `lib/server/analysis-prompt.ts`.
+4. **Score:** `computeAnalysis`.
 
-## Development Workflow
+### Apply Fix
+`applyFix` first re-reads the field and the item's revision (`fetchFieldState`). It refuses to save if the field changed since the analysis, then calls `xmc.pages.saveFields` on the owning item (page or datasource).
 
-### Running the App
-```bash
-npm run dev          # Start dev server with Turbopack (Next.js 16)
-npm run build        # Production build
-npm run typecheck    # TypeScript validation
-npm run lint         # ESLint
-npm run format       # Prettier formatting
-```
+### Settings & installation
+- Settings live in Sitecore under `/sitecore/system/modules/AI Content Intelligence` (`lib/content-intelligence/settings.ts`).
+- **Initialize Settings** (`lib/content-intelligence/module-installer.ts`) creates the templates and items through the Authoring GraphQL API. Every step is get-or-create, so it is safe to re-run.
+- `src/content-intelligence/` (in the repo root) is the equivalent SCS module. Use one approach or the other per environment, never both.
 
-### Adding shadcn/ui Components
-This project uses **shadcn/ui with Radix Nova style** and Tailwind CSS v4:
+## Conventions
 
-```bash
-npx shadcn@latest add button card badge
-```
+- **Sitecore GraphQL:** always go through `authoringGql` / `createItem` / `updateItemFields` / `getItemByPath` in `lib/content-intelligence/authoring-gql.ts`.
+  - They throw `AuthoringGqlError` on transport or GraphQL errors. A missing item resolves to `null`.
+  - Pass values as GraphQL **variables**. Never interpolate content into query strings.
+- **Context ID:** `appContext.resourceAccess[0].context.preview` (already exposed as `contextId` by `useContentAnalysis`).
+- **Secrets:** AI keys come from server env only (`lib/server/env.ts`). A Sitecore-stored key is an opt-in fallback (`ALLOW_SITECORE_KEYS=true`). Never log page content or keys.
+- **API routes:** guard new routes with `checkSameOrigin` / `checkRateLimit` / `readJsonBody` (`lib/server/request-guard.ts`). Route files may only export handlers and config, so put testable logic in `lib/server/`.
+- **Models:** default model IDs live only in `lib/content-intelligence/models.ts`. Model names from Sitecore are validated by `isAllowedModel`.
+- **UI:** shadcn/ui components live in `components/ui/` (`npx shadcn@latest add <name>`). Icons come from `lucide-react`, or from `@mdi/js` via `lib/icon.tsx`.
+- **Tests:** put tests next to the code as `*.test.ts`. Mock `./authoring-gql` for anything that talks to Sitecore (see `module-installer.test.ts`).
 
-Components are added to `components/ui/` and imported via `@/components/ui/button`. Configuration in components.json specifies:
-- Style: `radix-nova`
-- Icons: `lucide` (primary) + custom Icon component for `@mdi/js` paths
-- Path aliases: `@/components`, `@/lib`, `@/hooks`
+## Environment
 
-## Patterns & Conventions
-
-### Component Structure
-- **Client components:** All interactive components use `"use client"` directive
-- **Example components:** Located in `components/examples/built-in-auth/` to demonstrate SDK usage
-- **UI components:** shadcn/ui components in `components/ui/` (auto-generated, safe to customize)
-
-### SDK Query Pattern
-```typescript
-const client = useMarketplaceClient();
-const result = await client.query("xmc.sites.listLanguages", {
-  params: { query: { sitecoreContextId: contextId } }
-});
-```
-
-Always extract contextId from `appContext.resourceAccess[0].context.preview` before XMC queries.
-
-### Styling
-- **Tailwind CSS v4** with custom theme in `app/globals.css` (@theme inline)
-- **Custom imports:** Uses `@import "shadcn/tailwind.css"` and `tw-animate-css`
-- **Dark mode:** Theme toggle via "d" hotkey (ThemeProvider component) - avoid typing targets
-- Color palette includes extended alpha variants (whiteAlpha, blackAlpha) and full color scales
-
-### Icon Usage
-Two icon systems:
-1. **Lucide React** (primary): `import { ChevronDown } from "lucide-react"`
-2. **Material Design Icons**: Custom `<Icon>` component in `lib/icon.tsx` accepts `path` from `@mdi/js`
-
-### Type Safety
-- Sitecore SDK types available via `@sitecore-marketplace-sdk/xmc` (e.g., `Xmapp.Language`)
-- ApplicationContext type from `@sitecore-marketplace-sdk/client`
-- Always type SDK responses: `languagesResponse.data?.data ?? []`
-
-## Key Files
-
-- [components/providers/marketplace.tsx](components/providers/marketplace.tsx) - SDK initialization, context providers, custom hooks
-- [app/layout.tsx](app/layout.tsx) - Root layout with MarketplaceProvider wrapper
-- [app/page.tsx](app/page.tsx) - Main demo page showing SDK examples
-- [components.json](components.json) - shadcn/ui configuration
-- [package.json](package.json) - Note the SDK dependencies: `@sitecore-marketplace-sdk/client` and `/xmc`
-
-## Common Tasks
-
-**Add a new SDK example:**
-1. Create component in `components/examples/built-in-auth/`
-2. Use `useMarketplaceClient()` and `useAppContext()` hooks
-3. Follow the pattern in `list-languages.tsx` (loading states, error handling, Badge tags)
-4. Add to main page with Separator between examples
-
-**Add new UI component:**
-```bash
-npx shadcn@latest add <component-name>
-```
-Then import via `@/components/ui/<component-name>`
-
-**Access Sitecore context:**
-```typescript
-const appContext = useAppContext();
-const contextId = appContext.resourceAccess?.[0]?.context?.preview;
-```
-
-## Testing in Marketplace
-
-The app requires proper Sitecore Marketplace extension point configuration. If you see initialization errors, verify:
-1. App is loaded inside Marketplace parent window (not direct URL)
-2. Extension points are configured in Marketplace settings
-3. SDK modules are properly initialized (check browser console)
+See `.env.local.example`. You need at least one of `ANTHROPIC_API_KEY` / `OPENAI_API_KEY`. Optional variables: `AI_PROVIDER`, `ANTHROPIC_MODEL`, `OPENAI_MODEL`, `ALLOW_SITECORE_KEYS`, `RATE_LIMIT_PER_MINUTE`.

@@ -18,7 +18,8 @@ import {
   Pencil,
   Sparkles,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { copyToClipboard } from "@/lib/clipboard";
+import { useState } from "react";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -67,27 +68,13 @@ function FindingCard({
   onApplyFix?: (finding: Finding) => Promise<void>;
   applyingFixId: string | null;
 }) {
-  const [open, setOpen] = useState(false);
+  const [openState, setOpen] = useState(false);
+  // Applied findings are always collapsed
+  const open = openState && !finding.applied;
   const [copied, setCopied] = useState(false);
 
-  // Auto-collapse when fix is applied
-  useEffect(() => {
-    if (finding.applied) setOpen(false);
-  }, [finding.applied]);
-
-  const copyToClipboard = async (text: string) => {
-    try {
-      await navigator.clipboard.writeText(text);
-    } catch {
-      const ta = document.createElement("textarea");
-      ta.value = text;
-      ta.style.cssText = "position:fixed;top:0;left:0;opacity:0;pointer-events:none;";
-      document.body.appendChild(ta);
-      ta.focus();
-      ta.select();
-      document.execCommand("copy");
-      document.body.removeChild(ta);
-    }
+  const handleCopy = async (text: string) => {
+    await copyToClipboard(text);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };
@@ -237,7 +224,7 @@ function FindingCard({
                     size="xs"
                     variant="outline"
                     colorScheme="primary"
-                    onClick={() => copyToClipboard(finding.applyValue!)}
+                    onClick={() => handleCopy(finding.applyValue!)}
                   >
                     <Copy className="!w-3 !h-3" />
                     {copied ? "Copied!" : "Copy"}

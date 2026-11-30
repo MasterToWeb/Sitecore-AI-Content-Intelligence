@@ -78,7 +78,7 @@ describe("toFindings", () => {
       content,
     );
     expect(out.map((f) => f.applyValue)).toEqual(["New title", undefined, undefined, undefined]);
-    expect(out[3].fieldName).toBeUndefined();
+    expect(out[3]?.fieldName).toBeUndefined();
     expect(out.map((f) => f.id)).toEqual(["ai-1", "ai-2", "ai-3", "ai-4"]);
   });
 

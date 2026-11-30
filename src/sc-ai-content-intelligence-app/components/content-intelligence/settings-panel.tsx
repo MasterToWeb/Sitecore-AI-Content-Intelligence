@@ -13,7 +13,6 @@ import {
   fetchServerAIConfig,
   fetchVendorConfig,
   fetchVendorItems,
-  initializeSettings,
   MODULE_ROOT_PATH,
   needsSitecoreKey,
   normalizeGuid,
@@ -21,6 +20,7 @@ import {
   saveVendorFields,
 } from "@/lib/content-intelligence/settings";
 import { DEFAULT_MODELS, type ServerAIConfig } from "@/lib/content-intelligence/models";
+import { initializeSettings } from "@/lib/content-intelligence/module-installer";
 import type { VendorConfig, VendorItem } from "@/lib/content-intelligence/settings";
 import type { ContentIntelligenceSettings } from "@/lib/content-intelligence/types";
 import { useMarketplaceClient } from "@/components/providers/marketplace";

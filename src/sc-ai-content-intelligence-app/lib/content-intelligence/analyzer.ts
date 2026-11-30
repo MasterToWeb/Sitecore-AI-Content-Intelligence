@@ -242,7 +242,8 @@ export function runRulesEngine(
 
   // Explicit alt-text fields (e.g. "ImageAlt", "Alt Text") that are empty
   const altFields = fields.filter((f) => /\balt\b|alt\s?text|alttext/i.test(f.baseName ?? f.name) && !hasValue(f));
-  if (altFields.length > 0) {
+  const firstAlt = altFields[0];
+  if (firstAlt) {
     findings.push({
       id: id("acc"),
       category: "accessibility",
@@ -256,18 +257,18 @@ export function runRulesEngine(
       suggestedFix:
         'Describe each image concisely (e.g. "Two advisors reviewing a retirement plan in an office"). Use alt="" for purely decorative images.',
       standard: "WCAG 2.2 — Success Criterion 1.1.1 (Non-text Content, Level A)",
-      fieldName: altFields[0].name,
-      fieldId: altFields[0].id,
-      currentValue: altFields[0].value,
+      fieldName: firstAlt.name,
+      fieldId: firstAlt.id,
+      currentValue: firstAlt.value,
     });
   }
 
   // ── READABILITY (page body + datasource body copy combined) ────────────────
 
   const bodyFields = findAllFields(fields, ...BODY_NAMES).filter(hasValue);
-  if (bodyFields.length > 0) {
+  const primary = bodyFields.find(isPageField) ?? bodyFields[0];
+  if (primary) {
     const combined = bodyFields.map((f) => f.value).join("\n");
-    const primary = bodyFields.find(isPageField) ?? bodyFields[0];
     const wc = wordCount(combined);
     if (wc < cfg.bodyMinWords) {
       findings.push({
