@@ -59,4 +59,4 @@ app/api/content-intelligence/config        ← GET: non-secret server capabiliti
 
 ## Environment
 
-See `.env.local.example`. You need at least one of `ANTHROPIC_API_KEY` / `OPENAI_API_KEY`. Optional variables: `AI_PROVIDER`, `ANTHROPIC_MODEL`, `OPENAI_MODEL`, `ALLOW_SITECORE_KEYS`, `RATE_LIMIT_PER_MINUTE`.
+See `.env.local.example`. You need at least one of `ANTHROPIC_API_KEY` / `OPENAI_API_KEY`. Optional variables: `AI_PROVIDER`, `ANTHROPIC_MODEL`, `OPENAI_MODEL`, `ALLOW_SITECORE_KEYS`, `RATE_LIMIT_PER_MINUTE`, `ANALYSIS_CACHE_TTL_SECONDS`, and `FRAME_ANCESTORS` (read at build time). The configuration is checked at startup (`instrumentation.ts` → `validateEnv`) and problems are logged as `config.invalid`. Server logs are JSON lines from `lib/server/log.ts`: metadata only, never content.

@@ -14,6 +14,8 @@ import { useContentAnalysis } from "@/hooks/use-content-analysis";
 import { Settings, Sparkles } from "lucide-react";
 import { useState } from "react";
 
+const TABS = ["analysis", "settings"] as const;
+
 export function ContentIntelligencePanel() {
   const [activeTab, setActiveTab] = useState<"analysis" | "settings">("analysis");
   const {
@@ -29,6 +31,7 @@ export function ContentIntelligencePanel() {
     aiWarning,
     runAnalysis,
     applyFix,
+    undoFix,
     handleSettingsSaved,
   } = useContentAnalysis();
 
@@ -89,10 +92,28 @@ export function ContentIntelligencePanel() {
         )}
 
         {/* Tab navigation */}
-        <div className="mt-2.5 flex border-b border-border pt-0.5">
-          {(["analysis", "settings"] as const).map((tab) => (
+        <div
+          role="tablist"
+          aria-label="AI Content Intelligence"
+          className="mt-2.5 flex border-b border-border pt-0.5"
+          onKeyDown={(e) => {
+            // WAI-ARIA tabs pattern: arrow keys move between tabs
+            if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+            e.preventDefault();
+            const next = activeTab === "analysis" ? "settings" : "analysis";
+            setActiveTab(next);
+            document.getElementById(`ci-tab-${next}`)?.focus();
+          }}
+        >
+          {TABS.map((tab) => (
             <button
               key={tab}
+              id={`ci-tab-${tab}`}
+              type="button"
+              role="tab"
+              aria-selected={activeTab === tab}
+              aria-controls="ci-tabpanel"
+              tabIndex={activeTab === tab ? 0 : -1}
               onClick={() => setActiveTab(tab)}
               className={`-mb-px flex items-center gap-1 border-b-2 px-3 py-1.5 text-xs font-medium transition-colors ${
                 activeTab === tab
@@ -107,7 +128,12 @@ export function ContentIntelligencePanel() {
         </div>
       </CardHeader>
 
-      <CardContent className="space-y-4 pt-0">
+      <CardContent
+        id="ci-tabpanel"
+        role="tabpanel"
+        aria-labelledby={`ci-tab-${activeTab}`}
+        className="space-y-4 pt-0"
+      >
         {activeTab === "settings" ? (
           <SettingsPanel contextId={contextId} onSettingsSaved={handleSettingsSaved} />
         ) : (
@@ -188,6 +214,7 @@ export function ContentIntelligencePanel() {
                 onReanalyze={runAnalysis}
                 reanalyzing={analyzing}
                 onApplyFix={applyFix}
+                onUndoFix={undoFix}
                 applyingFixId={applyingFixId}
               />
             )}

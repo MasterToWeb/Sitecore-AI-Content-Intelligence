@@ -192,7 +192,7 @@ const VENDOR_FIELDS: FieldDef[] = [
     name: "ModelName",
     type: "Single-Line Text",
     title: "Model Name",
-    help: "The specific model to use for analysis. Examples: claude-sonnet-4-6 (Anthropic) or gpt-4o (OpenAI). Leave blank to use the default model for the vendor.",
+    help: "The specific model to use for analysis. Examples: claude-sonnet-5-5 (Anthropic) or gpt-4o (OpenAI). Leave blank to use the default model for the vendor.",
   },
 ];
 

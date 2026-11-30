@@ -86,7 +86,16 @@ ALLOW_SITECORE_KEYS=false
 
 # Optional: max /analyze requests per client IP per minute (default 20, 0 disables)
 RATE_LIMIT_PER_MINUTE=20
+
+# Optional: seconds to reuse the AI result for an unchanged page (default 600, 0 disables)
+ANALYSIS_CACHE_TTL_SECONDS=600
+
+# Optional, read at BUILD time: origins allowed to embed the app (CSP frame-ancestors).
+# The default covers Sitecore Pages and the Cloud Portal. Change it only if your tenant runs on another host.
+# FRAME_ANCESTORS='self' https://*.sitecorecloud.io
 ```
+
+The server checks this configuration at startup and logs any problems (look for `config.invalid` in the logs).
 
 #### 1.4 — Build and start
 
@@ -183,7 +192,7 @@ After initialization, open the **Settings** tab in the extension to complete con
 #### Configure your AI vendor
 
 1. Select **Anthropic (Claude)** or **OpenAI (GPT)** from the AI Vendor dropdown
-2. Optionally set the **Model Name** (e.g. `claude-sonnet-4-6` or `gpt-4o`)
+2. Optionally set the **Model Name** (e.g. `claude-sonnet-5-5` or `gpt-4o`)
 3. Click **Save Settings**
 
 <img src="docs/images/settings1.png" alt="Vendor configuration in the Settings panel" />
@@ -274,7 +283,7 @@ The **Settings** tab exposes all module configuration. Changes take effect on th
 | Enable AI Analysis | Toggle AI semantic analysis on/off. Rules-engine checks always run. |
 | AI Vendor | Select Anthropic or OpenAI. The app server must have a key for it (or the BYOK fallback enabled). |
 | API Key (fallback) | Shown only when `ALLOW_SITECORE_KEYS=true` and the server has no key for the vendor. Stored in plain text in Sitecore. |
-| Model Name | Override the default model (e.g. `claude-sonnet-4-6`, `gpt-4o`). |
+| Model Name | Override the default model (e.g. `claude-sonnet-5-5`, `gpt-4o`). |
 
 #### Editorial Style
 

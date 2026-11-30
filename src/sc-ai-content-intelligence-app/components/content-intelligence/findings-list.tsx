@@ -13,6 +13,7 @@ import {
   Loader2,
   Pencil,
   Sparkles,
+  Undo2,
 } from "lucide-react";
 import { copyToClipboard } from "@/lib/clipboard";
 import { useState } from "react";
@@ -61,10 +62,12 @@ function stripHtml(value: string): string {
 function FindingCard({
   finding,
   onApplyFix,
+  onUndoFix,
   applyingFixId,
 }: {
   finding: Finding;
   onApplyFix?: (finding: Finding) => Promise<void>;
+  onUndoFix?: (finding: Finding) => Promise<void>;
   applyingFixId: string | null;
 }) {
   const [openState, setOpen] = useState(false);
@@ -124,7 +127,27 @@ function FindingCard({
             </div>
             <p className="text-sm leading-snug font-medium">{finding.title}</p>
           </div>
-          <div className="mt-1 shrink-0">
+          <div className="mt-1 flex shrink-0 items-center gap-2">
+            {finding.applied && onUndoFix && (
+              <Button
+                size="xs"
+                variant="outline"
+                colorScheme="neutral"
+                disabled={isApplying}
+                aria-label={`Undo fix: ${finding.title}`}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  void onUndoFix(finding);
+                }}
+              >
+                {isApplying ? (
+                  <Loader2 className="!h-3 !w-3 animate-spin" />
+                ) : (
+                  <Undo2 className="!h-3 !w-3" />
+                )}
+                Undo
+              </Button>
+            )}
             {open ? (
               <ChevronDown className="h-4 w-4 text-muted-foreground" />
             ) : (
@@ -284,11 +307,13 @@ function SeverityGroup({
   severity,
   findings,
   onApplyFix,
+  onUndoFix,
   applyingFixId,
 }: {
   severity: Severity;
   findings: Finding[];
   onApplyFix?: (finding: Finding) => Promise<void>;
+  onUndoFix?: (finding: Finding) => Promise<void>;
   applyingFixId: string | null;
 }) {
   if (findings.length === 0) return null;
@@ -319,6 +344,7 @@ function SeverityGroup({
             key={f.id}
             finding={f}
             onApplyFix={onApplyFix}
+            onUndoFix={onUndoFix}
             applyingFixId={applyingFixId}
           />
         ))}
@@ -332,10 +358,12 @@ function SeverityGroup({
 export function FindingsList({
   findings,
   onApplyFix,
+  onUndoFix,
   applyingFixId,
 }: {
   findings: Finding[];
   onApplyFix?: (finding: Finding) => Promise<void>;
+  onUndoFix?: (finding: Finding) => Promise<void>;
   applyingFixId: string | null;
 }) {
   const critical = findings.filter((f) => f.severity === "critical");
@@ -357,18 +385,21 @@ export function FindingsList({
         severity="critical"
         findings={critical}
         onApplyFix={onApplyFix}
+        onUndoFix={onUndoFix}
         applyingFixId={applyingFixId}
       />
       <SeverityGroup
         severity="warning"
         findings={warnings}
         onApplyFix={onApplyFix}
+        onUndoFix={onUndoFix}
         applyingFixId={applyingFixId}
       />
       <SeverityGroup
         severity="suggestion"
         findings={suggestions}
         onApplyFix={onApplyFix}
+        onUndoFix={onUndoFix}
         applyingFixId={applyingFixId}
       />
     </div>

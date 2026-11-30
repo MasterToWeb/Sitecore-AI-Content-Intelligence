@@ -3,11 +3,9 @@ import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import OpenAI from "openai";
 import { zodResponseFormat } from "openai/helpers/zod";
 import { NextResponse } from "next/server";
-import type {
-  AnalyzeRequest,
-  AnalyzeResponse,
-  ContentIntelligenceSettings,
-} from "@/lib/content-intelligence/types";
+import type { AnalyzeRequest, AnalyzeResponse, Finding } from "@/lib/content-intelligence/types";
+import { logEvent } from "@/lib/server/log";
+import { cacheGet, cacheKey, cacheSet } from "@/lib/server/result-cache";
 import {
   buildSystemPrompt,
   synthesisePageContent,
@@ -18,7 +16,12 @@ import {
   AIFindingsResponseSchema,
   type AIFinding,
 } from "@/lib/content-intelligence/finding-schema";
-import { DEFAULT_MODELS, isAllowedModel, type AIVendor } from "@/lib/content-intelligence/models";
+import {
+  anthropicEffort,
+  DEFAULT_MODELS,
+  isAllowedModel,
+  type AIVendor,
+} from "@/lib/content-intelligence/models";
 import {
   envModelOverride,
   envPreferredVendor,
@@ -83,18 +86,28 @@ const MAX_OUTPUT_TOKENS = 16_000;
 
 class AIOutputError extends Error {}
 
+interface ProviderResult {
+  findings: AIFinding[];
+  inputTokens?: number;
+  outputTokens?: number;
+}
+
 async function callAnthropic(
-  pageContent: string,
-  settings: ContentIntelligenceSettings | undefined,
+  system: string,
+  user: string,
   { apiKey, model }: ResolvedProvider,
-): Promise<AIFinding[]> {
+): Promise<ProviderResult> {
   const anthropic = new Anthropic({ apiKey });
+  const effort = anthropicEffort(model);
   const message = await anthropic.messages.parse({
     model,
     max_tokens: MAX_OUTPUT_TOKENS,
-    system: buildSystemPrompt(settings),
-    messages: [{ role: "user", content: USER_PROMPT(pageContent) }],
-    output_config: { format: zodOutputFormat(AIFindingsResponseSchema) },
+    system,
+    messages: [{ role: "user", content: user }],
+    output_config: {
+      format: zodOutputFormat(AIFindingsResponseSchema),
+      ...(effort ? { effort } : {}),
+    },
   });
   if (message.stop_reason === "refusal") {
     throw new AIOutputError("The AI model declined to analyse this content.");
@@ -105,21 +118,25 @@ async function callAnthropic(
   if (!message.parsed_output) {
     throw new AIOutputError("The AI returned a response that did not match the findings schema.");
   }
-  return message.parsed_output.findings;
+  return {
+    findings: message.parsed_output.findings,
+    inputTokens: message.usage.input_tokens,
+    outputTokens: message.usage.output_tokens,
+  };
 }
 
 async function callOpenAI(
-  pageContent: string,
-  settings: ContentIntelligenceSettings | undefined,
+  system: string,
+  user: string,
   { apiKey, model }: ResolvedProvider,
-): Promise<AIFinding[]> {
+): Promise<ProviderResult> {
   const openai = new OpenAI({ apiKey });
   const completion = await openai.chat.completions.parse({
     model,
     max_completion_tokens: MAX_OUTPUT_TOKENS,
     messages: [
-      { role: "system", content: buildSystemPrompt(settings) },
-      { role: "user", content: USER_PROMPT(pageContent) },
+      { role: "system", content: system },
+      { role: "user", content: user },
     ],
     response_format: zodResponseFormat(AIFindingsResponseSchema, "content_findings"),
   });
@@ -133,14 +150,16 @@ async function callOpenAI(
   if (!choice?.message.parsed) {
     throw new AIOutputError("The AI returned a response that did not match the findings schema.");
   }
-  return choice.message.parsed.findings;
+  return {
+    findings: choice.message.parsed.findings,
+    inputTokens: completion.usage?.prompt_tokens,
+    outputTokens: completion.usage?.completion_tokens,
+  };
 }
 
 // ─── Route handler ────────────────────────────────────────────────────────────
 
-export async function POST(
-  request: Request,
-): Promise<NextResponse<AnalyzeResponse & { provider?: string }>> {
+export async function POST(request: Request): Promise<NextResponse<AnalyzeResponse>> {
   const blocked = checkSameOrigin(request) ?? checkRateLimit(request, "analyze");
   if (blocked) return blocked as NextResponse<AnalyzeResponse>;
 
@@ -166,30 +185,59 @@ export async function POST(
   }
 
   const content = synthesisePageContent(pageData);
+  const system = buildSystemPrompt(settings);
+  const user = USER_PROMPT(content.text);
+  const { vendor, model: resolvedModel } = resolved;
+  const meta = { vendor, model: resolvedModel, fields: content.fieldNames.size };
+
+  // Identical prompt + model → reuse the previous result instead of paying for it again.
+  const key = cacheKey(vendor, resolvedModel, system, user);
+  const hit = cacheGet<Finding[]>(key);
+  if (hit) {
+    logEvent("info", "analyze.cache_hit", { ...meta, findings: hit.length });
+    return NextResponse.json({
+      findings: hit,
+      provider: vendor,
+      model: resolvedModel,
+      cached: true,
+    });
+  }
+
   const started = Date.now();
-
   try {
-    const aiFindings =
-      resolved.vendor === "openai"
-        ? await callOpenAI(content.text, settings, resolved)
-        : await callAnthropic(content.text, settings, resolved);
+    const result =
+      vendor === "openai"
+        ? await callOpenAI(system, user, resolved)
+        : await callAnthropic(system, user, resolved);
 
-    const findings = toFindings(aiFindings, content);
-    console.info(
-      `[content-intelligence] analyze ok vendor=${resolved.vendor} model=${resolved.model} findings=${findings.length} ms=${Date.now() - started}`,
-    );
-    return NextResponse.json({ findings, provider: resolved.vendor });
+    const findings = toFindings(result.findings, content);
+    cacheSet(key, findings);
+    logEvent("info", "analyze.ok", {
+      ...meta,
+      findings: findings.length,
+      inputTokens: result.inputTokens,
+      outputTokens: result.outputTokens,
+      ms: Date.now() - started,
+    });
+    return NextResponse.json({ findings, provider: vendor, model: resolvedModel, cached: false });
   } catch (err) {
     if (err instanceof AIOutputError) {
-      console.warn(`[content-intelligence] ${resolved.vendor} output error: ${err.message}`);
+      logEvent("warn", "analyze.output_error", {
+        ...meta,
+        reason: err.message,
+        ms: Date.now() - started,
+      });
       return NextResponse.json({ findings: [], error: err.message }, { status: 502 });
     }
     // Log status + message only — never the page content or credentials.
     const status = (err as { status?: number })?.status;
     const msg = err instanceof Error ? err.message : String(err);
-    console.error(
-      `[content-intelligence] ${resolved.vendor} API error status=${status ?? "n/a"} model=${resolved.model}: ${msg}`,
-    );
+    logEvent("error", "analyze.provider_error", {
+      ...meta,
+      status: status ?? null,
+      message: msg.slice(0, 300),
+      ms: Date.now() - started,
+    });
     const hint =
       status === 401 || status === 403
         ? "The configured API key was rejected."

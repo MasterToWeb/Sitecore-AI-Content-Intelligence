@@ -1,6 +1,7 @@
 "use client";
 
 import type {
+  AIRunInfo,
   AnalyzeRequest,
   AnalyzeResponse,
   ContentIntelligenceSettings,
@@ -14,7 +15,7 @@ export async function fetchAIFindings(
   pageData: SitecorePageData,
   settings: ContentIntelligenceSettings,
   vendorConfig: VendorConfig | null,
-): Promise<{ findings: Finding[]; error?: string }> {
+): Promise<{ findings: Finding[]; error?: string; ai?: AIRunInfo }> {
   try {
     const payload: AnalyzeRequest = {
       pageData,
@@ -32,7 +33,12 @@ export async function fetchAIFindings(
     if (!res.ok || json.error) {
       return { findings: [], error: json.error ?? `AI analysis failed (HTTP ${res.status})` };
     }
-    return { findings: json.findings ?? [] };
+    return {
+      findings: json.findings ?? [],
+      ai: json.provider
+        ? { provider: json.provider, model: json.model ?? "", cached: !!json.cached }
+        : undefined,
+    };
   } catch (err) {
     return {
       findings: [],

@@ -35,6 +35,7 @@ export function AnalysisResults({
   onReanalyze,
   reanalyzing,
   onApplyFix,
+  onUndoFix,
   applyingFixId,
 }: {
   analysis: ContentAnalysis;
@@ -42,6 +43,7 @@ export function AnalysisResults({
   onReanalyze: () => void;
   reanalyzing: boolean;
   onApplyFix: (finding: Finding) => Promise<void>;
+  onUndoFix?: (finding: Finding) => Promise<void>;
   applyingFixId: string | null;
 }) {
   const [showLayoutJson, setShowLayoutJson] = useState(false);
@@ -123,6 +125,7 @@ export function AnalysisResults({
         <FindingsList
           findings={analysis.findings}
           onApplyFix={onApplyFix}
+          onUndoFix={onUndoFix}
           applyingFixId={applyingFixId}
         />
       </div>
@@ -138,6 +141,13 @@ export function AnalysisResults({
             { label: "Template", value: analysis.pageType },
             { label: "Language", value: analysis.language.toUpperCase() },
             { label: "Analyzed", value: analysis.analyzedAt.toLocaleTimeString() },
+            {
+              label: "AI",
+              value: analysis.ai
+                ? `${analysis.ai.provider === "openai" ? "OpenAI" : "Anthropic"} · ${analysis.ai.model}${analysis.ai.cached ? " (cached)" : ""}`
+                : "Rules only",
+              mono: !!analysis.ai,
+            },
           ].map(({ label, value, mono, breakAll }) => (
             <div key={label} className="flex gap-2 px-3 py-1.5">
               <span className="w-16 shrink-0 text-muted-foreground">{label}</span>

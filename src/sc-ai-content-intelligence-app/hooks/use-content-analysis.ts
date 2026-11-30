@@ -17,6 +17,7 @@ import {
   type VendorConfig,
 } from "@/lib/content-intelligence/settings";
 import type {
+  AIRunInfo,
   ContentAnalysis,
   ContentIntelligenceSettings,
   FieldData,
@@ -142,10 +143,12 @@ export function useContentAnalysis() {
 
       // 4. AI semantic analysis (skipped when disabled in settings)
       let rawAiFindings: Finding[] = [];
+      let aiRun: AIRunInfo | undefined;
       if (settings.enableAIAnalysis) {
         setAnalyzeStep("Running AI analysis…");
         const ai = await fetchAIFindings(pageData, settings, vendorConfig);
         rawAiFindings = ai.findings;
+        aiRun = ai.ai;
         if (ai.error) setAiWarning(ai.error);
       }
       const aiFindings = enrichFindingsWithFieldIds(rawAiFindings, fields);
@@ -164,7 +167,7 @@ export function useContentAnalysis() {
       // 6. Compute final score
       setAnalyzeStep("Computing scores…");
       const result = computeAnalysis(pageData, [...ruleFindings, ...uniqueAiFindings], settings);
-      setAnalysis(result);
+      setAnalysis({ ...result, ai: aiRun });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Analysis failed. Please retry.");
     } finally {
@@ -173,90 +176,91 @@ export function useContentAnalysis() {
     }
   }, [client, pagesContext, contextId, settings, vendorConfig]);
 
+  /**
+   * Writes `next` to the finding's field, after re-reading the field to confirm it still
+   * holds `expected`. Also refreshes the revision: the cached Pages revision goes stale
+   * after the first save, and the editor may have changed the field since the analysis.
+   */
+  const writeField = useCallback(
+    async (finding: Finding, expected: string, next: string, conflictMessage: string) => {
+      const pageInfo = pagesContext?.pageInfo as Record<string, unknown> | undefined;
+      if (!finding.fieldId || !pageInfo?.id) throw new Error("No target field for this finding.");
+
+      const siteInfo = pagesContext?.siteInfo as Record<string, unknown> | undefined;
+      const language = (pageInfo.language as string) ?? "en";
+      // For datasource fields, use the datasource item's ID; otherwise use the page ID.
+      const targetItemId = finding.sourceItemId
+        ? formatItemId(finding.sourceItemId)
+        : formatItemId(pageInfo.id as string);
+      const field = fieldsRef.current.find(
+        (f) =>
+          f.id === finding.fieldId && (f.sourceItemId ?? null) === (finding.sourceItemId ?? null),
+      );
+      const realFieldName = field?.baseName ?? field?.name;
+
+      const state = realFieldName
+        ? await fetchFieldState(client, contextId, targetItemId, realFieldName, language).catch(
+            (err) => {
+              console.warn("[content-intelligence] pre-save check unavailable:", err);
+              return null;
+            },
+          )
+        : null;
+      if (state && state.value !== expected) throw new Error(conflictMessage);
+
+      await client.mutate("xmc.pages.saveFields", {
+        params: {
+          path: { pageId: targetItemId },
+          body: {
+            fields: [{ id: finding.fieldId, value: next, originalValue: state?.value ?? expected }],
+            language,
+            site: (siteInfo?.name as string) ?? "",
+            revision:
+              state?.revision ?? (finding.sourceItemId ? undefined : (pageInfo.revision as string)),
+            pageVersion: state?.version ?? (pageInfo.version as number) ?? 1,
+          },
+          query: { sitecoreContextId: contextId },
+        },
+      });
+
+      // Keep the cached value in sync so later checks compare against what we wrote
+      if (field) field.value = next;
+
+      // Reload the editor canvas so the saved value is visible immediately (best-effort)
+      try {
+        await client.mutate("pages.reloadCanvas");
+      } catch {
+        /* not fatal */
+      }
+    },
+    [client, pagesContext, contextId],
+  );
+
   const applyFix = useCallback(
     async (finding: Finding) => {
-      const pageInfo = pagesContext?.pageInfo as Record<string, unknown> | undefined;
-      if (!finding.fieldId || finding.applyValue === undefined || !pageInfo?.id) return;
-
+      if (!finding.fieldId || finding.applyValue === undefined) return;
       setApplyingFixId(finding.id);
       setError(null);
-
       try {
-        const siteInfo = pagesContext?.siteInfo as Record<string, unknown> | undefined;
-        const language = (pageInfo.language as string) ?? "en";
-        // For datasource fields, use the datasource item's ID; otherwise use the page ID.
-        const targetItemId = finding.sourceItemId
-          ? formatItemId(finding.sourceItemId)
-          : formatItemId(pageInfo.id as string);
-        const field = fieldsRef.current.find(
-          (f) =>
-            f.id === finding.fieldId && (f.sourceItemId ?? null) === (finding.sourceItemId ?? null),
+        await writeField(
+          finding,
+          finding.currentValue ?? "",
+          finding.applyValue,
+          "This field was changed after the analysis ran. Re-analyze the page before applying this fix.",
         );
-        const realFieldName = field?.baseName ?? field?.name;
-
-        // Re-read the field and item revision now — the cached Pages revision goes stale
-        // after the first save, and the editor may have changed the field since analysis.
-        const state = realFieldName
-          ? await fetchFieldState(client, contextId, targetItemId, realFieldName, language).catch(
-              (err) => {
-                console.warn("[content-intelligence] pre-save check unavailable:", err);
-                return null;
-              },
-            )
-          : null;
-        if (state && state.value !== (finding.currentValue ?? "")) {
-          throw new Error(
-            "This field was changed after the analysis ran. Re-analyze the page before applying this fix.",
-          );
-        }
-
-        await client.mutate("xmc.pages.saveFields", {
-          params: {
-            path: { pageId: targetItemId },
-            body: {
-              fields: [
-                {
-                  id: finding.fieldId,
-                  value: finding.applyValue,
-                  originalValue: state?.value ?? finding.currentValue ?? "",
-                },
-              ],
-              language,
-              site: (siteInfo?.name as string) ?? "",
-              revision:
-                state?.revision ??
-                (finding.sourceItemId ? undefined : (pageInfo.revision as string)),
-              pageVersion: state?.version ?? (pageInfo.version as number) ?? 1,
-            },
-            query: { sitecoreContextId: contextId },
-          },
-        });
-
-        // Keep the cached value in sync so later checks compare against what we wrote
-        if (field) field.value = finding.applyValue;
-
-        // Reload the editor canvas so the saved value is visible immediately
-        try {
-          await client.mutate("pages.reloadCanvas");
-        } catch {
-          // Not fatal — canvas reload is best-effort
-        }
-
-        // Mark applied and remove all other findings that reference the same field.
-        // If the field was mentioned in both Warnings and Suggestions, they're now moot.
+        // Mark applied and drop other findings for the same field — they're now stale.
         setAnalysis((prev) => {
           if (!prev) return prev;
           const fixedFieldName = finding.fieldName?.toLowerCase();
           const updated = prev.findings
             .map((f) => (f.id === finding.id ? { ...f, applied: true } : f))
-            .filter((f) => {
-              // Always keep the finding we just applied
-              if (f.id === finding.id) return true;
-              // Keep findings that don't reference a field name
-              if (!fixedFieldName || !f.fieldName) return true;
-              // Drop other findings for the same field (they're now stale)
-              return f.fieldName.toLowerCase() !== fixedFieldName;
-            });
+            .filter(
+              (f) =>
+                f.id === finding.id ||
+                !fixedFieldName ||
+                !f.fieldName ||
+                f.fieldName.toLowerCase() !== fixedFieldName,
+            );
           return { ...prev, findings: updated };
         });
       } catch (err) {
@@ -265,7 +269,39 @@ export function useContentAnalysis() {
         setApplyingFixId(null);
       }
     },
-    [client, pagesContext, contextId],
+    [writeField],
+  );
+
+  /** Restores the value the field had before the fix was applied. */
+  const undoFix = useCallback(
+    async (finding: Finding) => {
+      if (!finding.applied || !finding.fieldId || finding.applyValue === undefined) return;
+      setApplyingFixId(finding.id);
+      setError(null);
+      try {
+        await writeField(
+          finding,
+          finding.applyValue,
+          finding.currentValue ?? "",
+          "This field was edited after the fix was applied, so it can't be undone safely.",
+        );
+        setAnalysis((prev) =>
+          prev
+            ? {
+                ...prev,
+                findings: prev.findings.map((f) =>
+                  f.id === finding.id ? { ...f, applied: false } : f,
+                ),
+              }
+            : prev,
+        );
+      } catch (err) {
+        setError("Failed to undo fix: " + (err instanceof Error ? err.message : "Unknown error"));
+      } finally {
+        setApplyingFixId(null);
+      }
+    },
+    [writeField],
   );
 
   return {
@@ -281,6 +317,7 @@ export function useContentAnalysis() {
     aiWarning,
     runAnalysis,
     applyFix,
+    undoFix,
     handleSettingsSaved,
   };
 }

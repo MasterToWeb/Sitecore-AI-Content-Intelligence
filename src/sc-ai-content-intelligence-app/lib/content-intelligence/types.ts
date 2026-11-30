@@ -86,6 +86,15 @@ export interface ContentAnalysis {
   language: string;
   pageType: string;
   analyzedAt: Date;
+  /** Which AI provider/model produced the AI findings, when AI analysis ran. */
+  ai?: AIRunInfo;
+}
+
+export interface AIRunInfo {
+  provider: string;
+  model: string;
+  /** True when the result came from the server cache (no provider call). */
+  cached: boolean;
 }
 
 // ─── AI API Payload ───────────────────────────────────────────────────────────
@@ -106,6 +115,9 @@ export interface AnalyzeRequest {
 export interface AnalyzeResponse {
   findings: Finding[];
   error?: string;
+  provider?: string;
+  model?: string;
+  cached?: boolean;
 }
 
 // ─── Settings ─────────────────────────────────────────────────────────────────
